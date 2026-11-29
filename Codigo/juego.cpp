@@ -96,6 +96,15 @@ void Juego::keyPressEvent(QKeyEvent *evento)
         return;
     }
 
+    // F1: muestra u oculta las colisiones (modo depuración).
+    if (evento->key() == Qt::Key_F1)
+    {
+        if (nivelActual != nullptr)
+            nivelActual->alternarDepuracion();
+        evento->accept();
+        return;
+    }
+
     if (procesarTecla(evento->key(), true))
         evento->accept();
     else

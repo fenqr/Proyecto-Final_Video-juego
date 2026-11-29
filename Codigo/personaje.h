@@ -4,6 +4,7 @@
 #include <QPixmap>
 #include <QPointF>
 #include <QRect>
+#include <QRectF>
 #include <QSizeF>
 #include <QString>
 #include <vector>
@@ -63,6 +64,11 @@ public:
     QSizeF obtenerTamanio() const;
     QGraphicsPixmapItem *obtenerSprite() const;
 
+    // Caja pequeña alrededor de los pies, usada para las colisiones del
+    // escenario (no se usa todo el sprite). Recibe una posición de prueba
+    // para comprobar un movimiento antes de aceptarlo.
+    QRectF obtenerCajaPies(const QPointF &posicionPrueba) const;
+
 protected:
     // Carga una vez las imágenes reales de recursos.qrc y las prepara:
     // recorta el margen transparente, escala todos los fotogramas con el
@@ -96,6 +102,7 @@ protected:
     int vida;
     int vidaMaxima;
     QSizeF tamanio;      // tamaño lógico usado para los límites
+    QSizeF tamanioPies;  // caja de colisión con el escenario (px)
     QGraphicsPixmapItem *sprite;   // propiedad de Personaje
 
 private:

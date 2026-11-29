@@ -13,6 +13,11 @@ namespace
 // Píxeles con alfa menor o igual a este valor se consideran transparentes.
 // Evita que restos casi invisibles del borrado de fondos agranden el recorte.
 constexpr int UMBRAL_ALFA = 24;
+
+// Caja de colisión de los pies: suficientemente pequeña para pasar por
+// aberturas estrechas, suficientemente grande para no atravesar paredes.
+constexpr double ANCHO_PIES = 20.0;
+constexpr double ALTO_PIES = 10.0;
 }
 
 Personaje::Personaje(int vidaMaxima, double rapidez)
@@ -22,6 +27,7 @@ Personaje::Personaje(int vidaMaxima, double rapidez)
       vida(vidaMaxima),
       vidaMaxima(vidaMaxima),
       tamanio(0.0, 0.0),
+      tamanioPies(ANCHO_PIES, ALTO_PIES),
       sprite(new QGraphicsPixmapItem()),
       animacionActual(nullptr),
       indiceFotograma(0),
@@ -125,6 +131,16 @@ QSizeF Personaje::obtenerTamanio() const
 QGraphicsPixmapItem *Personaje::obtenerSprite() const
 {
     return sprite;
+}
+
+QRectF Personaje::obtenerCajaPies(const QPointF &posicionPrueba) const
+{
+    // La posición es el punto de apoyo: la caja queda centrada en x y
+    // termina justo en la línea de los pies.
+    return QRectF(posicionPrueba.x() - tamanioPies.width() / 2.0,
+                  posicionPrueba.y() - tamanioPies.height(),
+                  tamanioPies.width(),
+                  tamanioPies.height());
 }
 
 void Personaje::establecerTamanio(const QSizeF &nuevoTamanio)
