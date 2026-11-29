@@ -2,8 +2,18 @@
 
 #include <QGraphicsPixmapItem>
 #include <QGraphicsScene>
-#include <QPixmap>
+#include <QImage>
+#include <QTransform>
+#include <QtGlobal>
+#include <algorithm>
 #include <stdexcept>
+
+namespace
+{
+// Píxeles con alfa menor o igual a este valor se consideran transparentes.
+// Evita que restos casi invisibles del borrado de fondos agranden el recorte.
+constexpr int UMBRAL_ALFA = 24;
+}
 
 Personaje::Personaje(int vidaMaxima, double rapidez)
     : posicion(0.0, 0.0),
@@ -11,7 +21,12 @@ Personaje::Personaje(int vidaMaxima, double rapidez)
       rapidez(rapidez),
       vida(vidaMaxima),
       vidaMaxima(vidaMaxima),
-      sprite(nullptr)
+      tamanio(0.0, 0.0),
+      sprite(new QGraphicsPixmapItem()),
+      animacionActual(nullptr),
+      indiceFotograma(0),
+      tiempoEnFotograma(0.0),
+      reflejado(false)
 {
 }
 
@@ -49,7 +64,6 @@ void Personaje::agregarAEscena(QGraphicsScene *escena)
     if (sprite == nullptr || escena == nullptr)
         return;
 
-    // Si estaba en otra escena, se retira antes de agregarlo.
     if (sprite->scene() != nullptr && sprite->scene() != escena)
         sprite->scene()->removeItem(sprite);
 
@@ -105,10 +119,7 @@ int Personaje::obtenerVidaMaxima() const
 
 QSizeF Personaje::obtenerTamanio() const
 {
-    if (sprite == nullptr)
-        return QSizeF(0.0, 0.0);
-
-    return sprite->boundingRect().size();
+    return tamanio;
 }
 
 QGraphicsPixmapItem *Personaje::obtenerSprite() const
@@ -116,25 +127,192 @@ QGraphicsPixmapItem *Personaje::obtenerSprite() const
     return sprite;
 }
 
-void Personaje::cargarSprite(const QString &ruta, double alturaDeseada)
+void Personaje::establecerTamanio(const QSizeF &nuevoTamanio)
 {
-    QPixmap imagen(ruta);
-    if (imagen.isNull())
-        throw std::runtime_error("No se pudo cargar el recurso: " + ruta.toStdString());
+    tamanio = nuevoTamanio;
+}
 
-    // scaledToHeight conserva la proporción original del sprite.
-    QPixmap escalada = imagen.scaledToHeight(static_cast<int>(alturaDeseada),
-                                             Qt::SmoothTransformation);
+// ---------------------------------------------------------------------------
+// Carga y preparación de animaciones
+// ---------------------------------------------------------------------------
 
-    if (sprite == nullptr)
-        sprite = new QGraphicsPixmapItem(escalada);
-    else
-        sprite->setPixmap(escalada);
+std::vector<QString> Personaje::rutasDeFila(const QString &carpeta, int fila,
+                                            int primeraColumna, int ultimaColumna)
+{
+    std::vector<QString> rutas;
+    for (int columna = primeraColumna; columna <= ultimaColumna; ++columna)
+    {
+        rutas.push_back(QString("%1/f%2_c%3.png")
+                            .arg(carpeta)
+                            .arg(fila, 2, 10, QChar('0'))
+                            .arg(columna, 2, 10, QChar('0')));
+    }
+    return rutas;
+}
 
-    // El origen del ítem pasa a ser el centro inferior (pies del personaje).
-    sprite->setOffset(-escalada.width() / 2.0, -escalada.height());
-    sprite->setTransformationMode(Qt::SmoothTransformation);
-    sincronizarSprite();
+QRect Personaje::calcularAreaVisible(const QImage &imagen, int umbralAlfa)
+{
+    int minX = imagen.width();
+    int minY = imagen.height();
+    int maxX = -1;
+    int maxY = -1;
+
+    for (int y = 0; y < imagen.height(); ++y)
+    {
+        const QRgb *fila = reinterpret_cast<const QRgb *>(imagen.constScanLine(y));
+        for (int x = 0; x < imagen.width(); ++x)
+        {
+            if (qAlpha(fila[x]) > umbralAlfa)
+            {
+                minX = std::min(minX, x);
+                maxX = std::max(maxX, x);
+                minY = std::min(minY, y);
+                maxY = std::max(maxY, y);
+            }
+        }
+    }
+
+    if (maxX < 0)
+        return QRect();   // imagen completamente transparente
+
+    return QRect(QPoint(minX, minY), QPoint(maxX, maxY));
+}
+
+Animacion Personaje::cargarAnimacion(const std::vector<QString> &rutas,
+                                     double alturaVisible,
+                                     double segundosPorFotograma,
+                                     Qt::TransformationMode modo)
+{
+    if (rutas.empty())
+        throw std::runtime_error("Animación sin fotogramas.");
+
+    // 1. Leer cada imagen una sola vez y medir su zona visible.
+    std::vector<QImage> imagenes;
+    std::vector<QRect> areas;
+    QRect zonaComun;          // zona visible común de toda la animación
+    int alturaMaxima = 0;
+
+    for (const QString &ruta : rutas)
+    {
+        QImage imagen(ruta);
+        if (imagen.isNull())
+            throw std::runtime_error("No se pudo cargar el recurso: " + ruta.toStdString());
+
+        imagen = imagen.convertToFormat(QImage::Format_ARGB32);
+
+        const QRect area = calcularAreaVisible(imagen, UMBRAL_ALFA);
+        if (area.isEmpty())
+            throw std::runtime_error("El recurso no tiene píxeles visibles: " + ruta.toStdString());
+
+        alturaMaxima = std::max(alturaMaxima, area.height());
+        zonaComun = zonaComun.united(area);
+
+        imagenes.push_back(imagen);
+        areas.push_back(area);
+    }
+
+    // 2. Un único factor para toda la animación: no deforma y conserva
+    //    las diferencias reales de postura entre fotogramas.
+    const double factor = alturaVisible / alturaMaxima;
+
+    // Eje horizontal de apoyo común: centro de la zona visible de toda la fila.
+    // Así el personaje no "tiembla" de lado al cambiar de fotograma.
+    const double centroX = zonaComun.left() + zonaComun.width() / 2.0;
+
+    Animacion animacion;
+    animacion.segundosPorFotograma = segundosPorFotograma;
+    animacion.modo = modo;
+
+    double mitadAnchoMaxima = 0.0;
+    double alturaEscaladaMaxima = 0.0;
+
+    for (std::size_t i = 0; i < imagenes.size(); ++i)
+    {
+        const QRect &area = areas[i];
+
+        const int ancho = std::max(1, qRound(area.width() * factor));
+        const int alto = std::max(1, qRound(area.height() * factor));
+
+        // Recorte en memoria y escalado proporcional.
+        const QImage recortada = imagenes[i].copy(area);
+        const QImage escalada = recortada.scaled(ancho, alto, Qt::IgnoreAspectRatio, modo);
+
+        // Desplazamiento: el centro común queda en x = 0 y la base visible
+        // (los pies) en y = 0.
+        const double desplazamientoX = qRound(-(centroX - area.left()) * factor);
+        const double desplazamientoY = -alto;
+
+        animacion.fotogramas.push_back(QPixmap::fromImage(escalada));
+        animacion.desplazamientos.push_back(QPointF(desplazamientoX, desplazamientoY));
+
+        // Extensión máxima a cada lado del punto de apoyo (sirve también
+        // cuando el sprite se refleja).
+        const double izquierda = -desplazamientoX;
+        const double derecha = ancho + desplazamientoX;
+        mitadAnchoMaxima = std::max(mitadAnchoMaxima, std::max(izquierda, derecha));
+        alturaEscaladaMaxima = std::max(alturaEscaladaMaxima, double(alto));
+    }
+
+    animacion.tamanioMaximo = QSizeF(2.0 * mitadAnchoMaxima, alturaEscaladaMaxima);
+    return animacion;
+}
+
+// ---------------------------------------------------------------------------
+// Reproducción de animaciones
+// ---------------------------------------------------------------------------
+
+void Personaje::reproducirAnimacion(const Animacion *animacion, bool reflejar)
+{
+    if (animacion == nullptr || animacion->estaVacia())
+        return;
+
+    if (animacion != animacionActual)
+    {
+        // Transición: la nueva animación empieza desde su primer fotograma.
+        animacionActual = animacion;
+        indiceFotograma = 0;
+        tiempoEnFotograma = 0.0;
+        reflejado = reflejar;
+        mostrarFotogramaActual();
+    }
+    else if (reflejar != reflejado)
+    {
+        // Misma animación en sentido contrario: continúa el ciclo.
+        reflejado = reflejar;
+        mostrarFotogramaActual();
+    }
+}
+
+void Personaje::avanzarAnimacion(double dt)
+{
+    if (animacionActual == nullptr || animacionActual->fotogramas.size() < 2)
+        return;
+
+    tiempoEnFotograma += dt;
+    bool cambio = false;
+
+    while (tiempoEnFotograma >= animacionActual->segundosPorFotograma)
+    {
+        tiempoEnFotograma -= animacionActual->segundosPorFotograma;
+        indiceFotograma = (indiceFotograma + 1) % int(animacionActual->fotogramas.size());
+        cambio = true;
+    }
+
+    if (cambio)
+        mostrarFotogramaActual();
+}
+
+void Personaje::mostrarFotogramaActual()
+{
+    if (sprite == nullptr || animacionActual == nullptr)
+        return;
+
+    sprite->setPixmap(animacionActual->fotogramas[indiceFotograma]);
+    sprite->setOffset(animacionActual->desplazamientos[indiceFotograma]);
+    sprite->setTransformationMode(animacionActual->modo);
+
+    // El reflejo se hace alrededor del punto de apoyo (origen del ítem).
+    sprite->setTransform(QTransform::fromScale(reflejado ? -1.0 : 1.0, 1.0));
 }
 
 void Personaje::sincronizarSprite()
@@ -142,7 +320,10 @@ void Personaje::sincronizarSprite()
     if (sprite == nullptr)
         return;
 
-    sprite->setPos(posicion);
+    // La posición lógica conserva decimales; el dibujo se ajusta a píxeles
+    // enteros para que el pixel art no se vea borroso.
+    sprite->setPos(qRound(posicion.x()), qRound(posicion.y()));
+
     // Vista cenital: quien está más abajo se dibuja por delante.
     sprite->setZValue(posicion.y());
 }

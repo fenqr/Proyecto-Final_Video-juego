@@ -33,8 +33,10 @@ public:
     double obtenerEnergiaMaxima() const;
 
 private:
+    void cargarAnimaciones();
     void calcularVelocidad();
     void actualizarOrientacion();
+    void seleccionarAnimacion();
 
     int ejeX;
     int ejeY;
@@ -42,6 +44,15 @@ private:
 
     double energia;
     double energiaMaxima;
+
+    // Fotogramas precargados del nivel 1. Los perfiles miran a la derecha;
+    // para la izquierda se reflejan en tiempo de dibujo.
+    Animacion reposoAbajo;
+    Animacion reposoArriba;
+    Animacion reposoLado;
+    Animacion caminarAbajo;
+    Animacion caminarLado;
+    Animacion caminarArriba;
 };
 
 #endif // ROBIN_H
