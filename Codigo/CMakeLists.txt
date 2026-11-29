@@ -19,6 +19,12 @@ qt_add_executable(Proyectofinal
     nivel.h
     nivel1.cpp
     nivel1.h
+    pilar.cpp
+    pilar.h
+    puzzle.cpp
+    puzzle.h
+    guardian.cpp
+    guardian.h
     recursos.qrc
 )
 

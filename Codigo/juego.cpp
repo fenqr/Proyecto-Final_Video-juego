@@ -14,11 +14,12 @@ constexpr int INTERVALO_MS = 16;     // ~60 actualizaciones por segundo
 constexpr double DT_MAXIMO = 0.05;   // evita saltos si la ventana se bloquea
 }
 
-Juego::Juego(QWidget *parent)
+Juego::Juego(Dificultad dificultad, QWidget *parent)
     : QMainWindow(parent),
       escena(nullptr),
       vista(nullptr),
       temporizador(nullptr),
+      dificultad(dificultad),
       nivelActual(nullptr)
 {
     escena = new QGraphicsScene(this);
@@ -41,7 +42,7 @@ Juego::Juego(QWidget *parent)
 
     // Creación del nivel. Si un recurso esencial falla, se libera el nivel
     // y la excepción continúa hacia main.
-    nivelActual = new Nivel1(escena);
+    nivelActual = new Nivel1(escena, dificultad);
     try
     {
         nivelActual->inicializar();
@@ -101,6 +102,23 @@ void Juego::keyPressEvent(QKeyEvent *evento)
     {
         if (nivelActual != nullptr)
             nivelActual->alternarDepuracion();
+        evento->accept();
+        return;
+    }
+
+    // E: interactuar (leer, activar, continuar diálogo).
+    // J: ataque básico. K: Hana Hana no Mi.
+    if (evento->key() == Qt::Key_E || evento->key() == Qt::Key_J || evento->key() == Qt::Key_K)
+    {
+        if (nivelActual != nullptr)
+        {
+            Accion accion = Accion::Interactuar;
+            if (evento->key() == Qt::Key_J)
+                accion = Accion::Atacar;
+            else if (evento->key() == Qt::Key_K)
+                accion = Accion::HanaHana;
+            nivelActual->procesarAccion(accion);
+        }
         evento->accept();
         return;
     }

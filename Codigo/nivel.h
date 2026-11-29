@@ -3,7 +3,9 @@
 
 #include <QImage>
 #include <QPainterPath>
+#include <QPixmap>
 #include <QPointF>
+#include <QRect>
 #include <QRectF>
 #include <QSizeF>
 #include <QString>
@@ -14,6 +16,8 @@ class QGraphicsScene;
 class QGraphicsItem;
 class QGraphicsPixmapItem;
 class QGraphicsRectItem;
+class QGraphicsSimpleTextItem;
+class QGraphicsTextItem;
 class QJsonObject;
 class QPainter;
 class Personaje;
@@ -25,6 +29,25 @@ struct EstadoTeclado
     bool abajo = false;
     bool izquierda = false;
     bool derecha = false;
+};
+
+// Acciones puntuales del jugador (una por pulsación).
+enum class Accion
+{
+    Interactuar,   // E: leer, activar, continuar diálogo
+    Atacar,        // J: ataque básico
+    HanaHana       // K: poder Hana Hana no Mi
+};
+
+// Datos de un objeto con nombre leído de la capa "Objetos interactivos".
+struct ObjetoMapa
+{
+    QGraphicsPixmapItem *sprite = nullptr;   // pertenece al nivel (vector elementos)
+    QString rutaImagen;                      // imagen asignada en Tiled
+    QRectF rectangulo;                       // posición y tamaño en la escena
+    QPointF baseVisible;                     // centro de la base visible (donde toca el suelo)
+    bool volteadoHorizontal = false;
+    bool volteadoVertical = false;
 };
 
 // Capas de dibujo (valores de setZValue).
@@ -63,6 +86,9 @@ public:
     // Muestra u oculta las formas de colisión y la caja de los pies (tecla F1).
     virtual void alternarDepuracion();
 
+    // Acción puntual del jugador (E o K). Cada nivel decide qué hacer.
+    virtual void procesarAccion(Accion accion);
+
     QRectF obtenerLimites() const;
 
 protected:
@@ -80,7 +106,29 @@ protected:
     void cargarMapaTiled(const QString &rutaMapa);
 
     QPointF obtenerPuntoAparicion(const QString &nombre) const;
-    QGraphicsPixmapItem *obtenerObjetoInteractivo(const QString &nombre) const;
+    const ObjetoMapa *obtenerObjetoInteractivo(const QString &nombre) const;
+
+    // Prepara otra imagen (por ejemplo, otro fotograma) para que ocupe exactamente
+    // el mismo lugar que un objeto del mapa: mismo tamaño y mismo volteo.
+    QPixmap prepararImagenParaObjeto(const QString &ruta, const ObjetoMapa &objeto);
+
+    // Elimina las colisiones cuyo contorno queda dentro de la zona indicada
+    // (por ejemplo, la de una puerta). Devuelve cuántas se eliminaron.
+    int eliminarColisionesDentroDe(const QRectF &zona);
+
+    // Fija la profundidad de un objeto del mapa por su id de Tiled. Sirve para
+    // corregir desde el código solapamientos de perspectiva sin editar el mapa.
+    void fijarProfundidadObjeto(int idTiled, double profundidad);
+
+    // ---- HUD (esquina superior izquierda) -----------------------------------
+    void actualizarHUD(int vida, int vidaMaxima, double energia, double energiaMaxima);
+
+    // ---- Cuadro de diálogo (parte inferior de la pantalla) ------------------
+    // Cada página se muestra hasta que el jugador pulsa E.
+    void mostrarDialogo(const QString &nombre, const QString &rutaRetrato,
+                        const std::vector<QString> &paginas);
+    void avanzarDialogo();
+    bool dialogoAbierto() const;
 
     // ---- Colisiones -------------------------------------------------------
     bool hayColision(const QRectF &caja) const;
@@ -116,26 +164,55 @@ private:
     void leerColisiones(const QJsonObject &capa);
     void leerPuntosAparicion(const QJsonObject &capa);
     bool esSuperficieTransitable(const QString &rutaImagen, const QString &tipo) const;
+    static bool leerPropiedadNumerica(const QJsonObject &objeto, const QString &nombre,
+                                      double &valor);
 
     // Imágenes: cada ruta se lee del disco una sola vez.
     const QImage &obtenerImagen(const QString &ruta);
     const QImage &obtenerImagenRecortada(const QString &ruta);
+    // Fila de la imagen donde termina la parte visible (sus "pies"), contada
+    // desde arriba. Se calcula una vez por ruta.
+    int obtenerFilaBaseVisible(const QString &ruta);
+
     static QImage aplicarVolteo(const QImage &imagen, unsigned int gid);
     static QRect calcularAreaVisible(const QImage &imagen);
 
     std::map<QString, QImage> imagenesCargadas;    // tal como están en el PNG
     std::map<QString, QImage> imagenesRecortadas;  // sin margen transparente
+    std::map<QString, QRect> areasVisibles;        // zona no transparente de cada PNG
 
     std::map<int, QString> rutasPorGid;            // gid de Tiled -> ruta qrc
     std::map<QString, QPointF> puntosAparicion;
-    std::map<QString, QGraphicsPixmapItem *> objetosInteractivos;  // no propietario
+    std::map<QString, ObjetoMapa> objetosInteractivos;
+    std::map<int, QGraphicsPixmapItem *> spritesPorId;   // id de Tiled -> sprite (no propietario)
 
     std::vector<QPainterPath> formasColision;
+    std::vector<QGraphicsItem *> dibujosColision;   // paralelo a formasColision (depuración)
 
     // Depuración (los ítems pertenecen al nivel a través de "elementos")
     bool depuracionActiva;
     std::vector<QGraphicsItem *> itemsDepuracion;
     QGraphicsRectItem *cajaPiesDepuracion;
+
+    // HUD (los ítems pertenecen al nivel a través de "elementos")
+    void crearHUD();
+    QGraphicsRectItem *barraVida;
+    QGraphicsRectItem *barraEnergia;
+    QGraphicsSimpleTextItem *textoVida;
+    QGraphicsSimpleTextItem *textoEnergia;
+
+    // Cuadro de diálogo (los ítems pertenecen al nivel a través de "elementos")
+    void crearCuadroDialogo();
+    void mostrarPaginaActual();
+
+    QGraphicsRectItem *fondoDialogo;
+    QGraphicsPixmapItem *retratoDialogo;
+    QGraphicsSimpleTextItem *nombreDialogo;
+    QGraphicsTextItem *textoDialogo;
+    QGraphicsSimpleTextItem *indicadorDialogo;
+    std::vector<QString> paginasDialogo;
+    std::size_t paginaActual;
+    QString rutaRetratoActual;
 };
 
 #endif // NIVEL_H

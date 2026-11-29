@@ -5,6 +5,9 @@
 #include <QColor>
 #include <QDir>
 #include <QFile>
+#include <QGraphicsTextItem>
+#include <QGraphicsSimpleTextItem>
+#include <QFont>
 #include <QGraphicsItem>
 #include <QGraphicsPathItem>
 #include <QGraphicsPixmapItem>
@@ -60,7 +63,17 @@ Nivel::Nivel(QGraphicsScene *escena)
     : escena(escena),
       limites(0.0, 0.0, 0.0, 0.0),
       depuracionActiva(false),
-      cajaPiesDepuracion(nullptr)
+      cajaPiesDepuracion(nullptr),
+      barraVida(nullptr),
+      barraEnergia(nullptr),
+      textoVida(nullptr),
+      textoEnergia(nullptr),
+      fondoDialogo(nullptr),
+      retratoDialogo(nullptr),
+      nombreDialogo(nullptr),
+      textoDialogo(nullptr),
+      indicadorDialogo(nullptr),
+      paginaActual(0)
 {
 }
 
@@ -255,20 +268,55 @@ void Nivel::crearObjetosDeCapa(const QJsonObject &capa, int indiceCapa,
         sprite->setRotation(objeto["rotation"].toDouble());   // gira alrededor de esa esquina
         sprite->setOpacity(opacidad * objeto["opacity"].toDouble(1.0));
 
-        if (primerPlano)
+        // Base visible: la y de Tiled es el borde inferior de la imagen COMPLETA,
+        // que incluye un margen transparente. La base visible es donde el
+        // objeto "toca el suelo", igual que la línea de los pies de Robin.
+        const QImage &original = obtenerImagen(ruta);
+        int filaBase = obtenerFilaBaseVisible(ruta);
+        if (gidCompleto & VOLTEO_VERTICAL)
+            filaBase = original.height() - 1 - areasVisibles[ruta].top();
+        const double escalaY = double(tamanio.height()) / original.height();
+        const double baseVisible = (y - tamanio.height()) + (filaBase + 1) * escalaY;
+
+        double profundidadManual = 0.0;
+        if (leerPropiedadNumerica(objeto, "profundidad", profundidadManual))
+        {
+            // Ajuste manual desde Tiled para casos que la regla automática no
+            // resuelve (objetos que se solapan en perspectiva). El valor es una
+            // "línea de suelo" en coordenadas y de la escena: Robin queda
+            // delante si sus pies están más abajo y detrás si están más arriba.
+            sprite->setZValue(profundidadManual);
+        }
+        else if (primerPlano)
+        {
             sprite->setZValue(Profundidad::PRIMER_PLANO + indiceCapa);
+        }
         else if (esSuperficieTransitable(ruta, objeto["type"].toString()))
+        {
             sprite->setZValue(Profundidad::SUPERFICIE + indiceCapa);
+        }
         else
-            sprite->setZValue(y);   // delante o detrás de Robin según su base
+        {
+            sprite->setZValue(baseVisible);   // delante o detrás de Robin según su base
+        }
 
         agregarElemento(sprite);
+        spritesPorId[objeto["id"].toInt()] = sprite;
 
         if (interactivos)
         {
             const QString nombre = objeto["name"].toString().trimmed();
             if (!nombre.isEmpty())
-                objetosInteractivos[nombre] = sprite;
+            {
+                ObjetoMapa datos;
+                datos.sprite = sprite;
+                datos.rutaImagen = ruta;
+                datos.rectangulo = QRectF(x, y - tamanio.height(), tamanio.width(), tamanio.height());
+                datos.baseVisible = QPointF(x + tamanio.width() / 2.0, baseVisible);
+                datos.volteadoHorizontal = (gidCompleto & VOLTEO_HORIZONTAL) != 0;
+                datos.volteadoVertical = (gidCompleto & VOLTEO_VERTICAL) != 0;
+                objetosInteractivos[nombre] = datos;
+            }
         }
     }
 }
@@ -355,6 +403,22 @@ void Nivel::leerPuntosAparicion(const QJsonObject &capa)
     }
 }
 
+bool Nivel::leerPropiedadNumerica(const QJsonObject &objeto, const QString &nombre,
+                                  double &valor)
+{
+    // Tiled guarda las propiedades personalizadas como una lista de
+    // {"name": ..., "type": ..., "value": ...}.
+    for (const QJsonValue &propiedad : objeto["properties"].toArray())
+    {
+        if (propiedad["name"].toString() == nombre && propiedad["value"].isDouble())
+        {
+            valor = propiedad["value"].toDouble();
+            return true;
+        }
+    }
+    return false;
+}
+
 bool Nivel::esSuperficieTransitable(const QString &rutaImagen, const QString &tipo) const
 {
     // En Tiled se puede forzar con la clase del objeto: "superficie" o "elevado".
@@ -379,10 +443,43 @@ QPointF Nivel::obtenerPuntoAparicion(const QString &nombre) const
     return encontrado->second;
 }
 
-QGraphicsPixmapItem *Nivel::obtenerObjetoInteractivo(const QString &nombre) const
+const ObjetoMapa *Nivel::obtenerObjetoInteractivo(const QString &nombre) const
 {
     auto encontrado = objetosInteractivos.find(nombre);
-    return encontrado == objetosInteractivos.end() ? nullptr : encontrado->second;
+    return encontrado == objetosInteractivos.end() ? nullptr : &encontrado->second;
+}
+
+QPixmap Nivel::prepararImagenParaObjeto(const QString &ruta, const ObjetoMapa &objeto)
+{
+    unsigned int volteo = 0;
+    if (objeto.volteadoHorizontal)
+        volteo |= VOLTEO_HORIZONTAL;
+    if (objeto.volteadoVertical)
+        volteo |= VOLTEO_VERTICAL;
+
+    // Mismo factor de escala que Tiled aplicó a la imagen original del objeto.
+    // Así una imagen de otro ancho (por ejemplo, un pilar encendido de 469 px
+    // frente al apagado de 512 px) no se estira.
+    const QImage &imagenMapa = obtenerImagen(objeto.rutaImagen);
+    const double escalaX = objeto.rectangulo.width() / imagenMapa.width();
+    const double escalaY = objeto.rectangulo.height() / imagenMapa.height();
+
+    const QImage &nueva = obtenerImagen(ruta);
+    const QSize tamanioNuevo(std::max(1, qRound(nueva.width() * escalaX)),
+                             std::max(1, qRound(nueva.height() * escalaY)));
+    const QImage escalada = aplicarVolteo(nueva, volteo)
+                                .scaled(tamanioNuevo, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+
+    // Lienzo del tamaño del objeto: la nueva imagen queda centrada y apoyada abajo.
+    const QSize tamanioObjeto(std::max(1, qRound(objeto.rectangulo.width())),
+                              std::max(1, qRound(objeto.rectangulo.height())));
+    QPixmap lienzo(tamanioObjeto);
+    lienzo.fill(Qt::transparent);
+    QPainter pintor(&lienzo);
+    pintor.drawImage((tamanioObjeto.width() - escalada.width()) / 2,
+                     tamanioObjeto.height() - escalada.height(), escalada);
+    pintor.end();
+    return lienzo;
 }
 
 // ===========================================================================
@@ -469,6 +566,7 @@ void Nivel::alternarDepuracion()
             dibujo->setZValue(Profundidad::DEPURACION);
             agregarElemento(dibujo);
             itemsDepuracion.push_back(dibujo);
+            dibujosColision.push_back(dibujo);
         }
 
         cajaPiesDepuracion = new QGraphicsRectItem();
@@ -506,6 +604,19 @@ const QImage &Nivel::obtenerImagen(const QString &ruta)
 
     return imagenesCargadas.emplace(ruta, imagen.convertToFormat(QImage::Format_ARGB32))
         .first->second;
+}
+
+int Nivel::obtenerFilaBaseVisible(const QString &ruta)
+{
+    auto encontrada = areasVisibles.find(ruta);
+    if (encontrada == areasVisibles.end())
+    {
+        const QRect area = calcularAreaVisible(obtenerImagen(ruta));
+        if (area.isEmpty())
+            throw errorMapa("El recurso no tiene píxeles visibles: " + ruta);
+        encontrada = areasVisibles.emplace(ruta, area).first;
+    }
+    return encontrada->second.bottom();
 }
 
 const QImage &Nivel::obtenerImagenRecortada(const QString &ruta)
@@ -605,4 +716,232 @@ QGraphicsPixmapItem *Nivel::colocarSpriteEstatico(const QString &ruta,
 
     agregarElemento(sprite);
     return sprite;
+}
+
+// ===========================================================================
+// Acciones, colisiones removibles y cuadro de diálogo
+// ===========================================================================
+
+void Nivel::procesarAccion(Accion accion)
+{
+    // Por defecto la única acción común es avanzar un diálogo abierto.
+    if (accion == Accion::Interactuar && dialogoAbierto())
+        avanzarDialogo();
+}
+
+int Nivel::eliminarColisionesDentroDe(const QRectF &zona)
+{
+    int eliminadas = 0;
+
+    for (std::size_t i = 0; i < formasColision.size();)
+    {
+        if (zona.contains(formasColision[i].boundingRect()))
+        {
+            formasColision.erase(formasColision.begin() + long(i));
+
+            // Si ya existía su dibujo de depuración, se oculta y deja de alternarse.
+            if (i < dibujosColision.size())
+            {
+                QGraphicsItem *dibujo = dibujosColision[i];
+                dibujo->setVisible(false);
+                itemsDepuracion.erase(std::remove(itemsDepuracion.begin(),
+                                                  itemsDepuracion.end(), dibujo),
+                                      itemsDepuracion.end());
+                dibujosColision.erase(dibujosColision.begin() + long(i));
+            }
+            ++eliminadas;
+        }
+        else
+        {
+            ++i;
+        }
+    }
+    return eliminadas;
+}
+
+void Nivel::crearCuadroDialogo()
+{
+    // Medidas relativas a la escena: franja inferior con margen.
+    const double margen = 12.0;
+    const double alto = 132.0;
+    const QRectF caja(limites.left() + margen, limites.bottom() - alto - margen,
+                      limites.width() - 2 * margen, alto);
+
+    fondoDialogo = new QGraphicsRectItem(caja);
+    fondoDialogo->setBrush(QColor(20, 24, 18, 225));
+    fondoDialogo->setPen(QPen(QColor(205, 180, 120), 3.0));
+    fondoDialogo->setZValue(Profundidad::INTERFAZ);
+    agregarElemento(fondoDialogo);
+
+    retratoDialogo = new QGraphicsPixmapItem();
+    retratoDialogo->setPos(caja.left() + 12, caja.top() + 11);
+    retratoDialogo->setTransformationMode(Qt::SmoothTransformation);
+    retratoDialogo->setZValue(Profundidad::INTERFAZ + 1);
+    agregarElemento(retratoDialogo);
+
+    QFont fuenteNombre;
+    fuenteNombre.setPointSize(12);
+    fuenteNombre.setBold(true);
+
+    nombreDialogo = new QGraphicsSimpleTextItem();
+    nombreDialogo->setFont(fuenteNombre);
+    nombreDialogo->setBrush(QColor(240, 205, 120));
+    nombreDialogo->setPos(caja.left() + 136, caja.top() + 10);
+    nombreDialogo->setZValue(Profundidad::INTERFAZ + 1);
+    agregarElemento(nombreDialogo);
+
+    QFont fuenteTexto;
+    fuenteTexto.setPointSize(12);
+
+    textoDialogo = new QGraphicsTextItem();
+    textoDialogo->setFont(fuenteTexto);
+    textoDialogo->setDefaultTextColor(QColor(245, 240, 225));
+    textoDialogo->setTextWidth(caja.width() - 136 - 20);
+    textoDialogo->setPos(caja.left() + 132, caja.top() + 34);
+    textoDialogo->setZValue(Profundidad::INTERFAZ + 1);
+    agregarElemento(textoDialogo);
+
+    indicadorDialogo = new QGraphicsSimpleTextItem("E ▸");
+    indicadorDialogo->setFont(fuenteNombre);
+    indicadorDialogo->setBrush(QColor(240, 205, 120));
+    indicadorDialogo->setPos(caja.right() - 44, caja.bottom() - 28);
+    indicadorDialogo->setZValue(Profundidad::INTERFAZ + 1);
+    agregarElemento(indicadorDialogo);
+}
+
+void Nivel::mostrarDialogo(const QString &nombre, const QString &rutaRetrato,
+                           const std::vector<QString> &paginas)
+{
+    if (paginas.empty())
+        return;
+
+    if (fondoDialogo == nullptr)
+        crearCuadroDialogo();
+
+    nombreDialogo->setText(nombre);
+
+    // El retrato solo se vuelve a escalar si cambió.
+    if (rutaRetrato != rutaRetratoActual)
+    {
+        rutaRetratoActual = rutaRetrato;
+        const QImage &retrato = obtenerImagen(rutaRetrato);
+        retratoDialogo->setPixmap(QPixmap::fromImage(
+            retrato.scaled(110, 110, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+    }
+
+    paginasDialogo = paginas;
+    paginaActual = 0;
+    mostrarPaginaActual();
+
+    fondoDialogo->setVisible(true);
+    retratoDialogo->setVisible(true);
+    nombreDialogo->setVisible(true);
+    textoDialogo->setVisible(true);
+    indicadorDialogo->setVisible(true);
+}
+
+void Nivel::mostrarPaginaActual()
+{
+    textoDialogo->setPlainText(paginasDialogo[paginaActual]);
+    // En la última página el indicador señala que E cierra el diálogo.
+    indicadorDialogo->setText(paginaActual + 1 < paginasDialogo.size() ? "E ▸" : "E ✕");
+}
+
+void Nivel::avanzarDialogo()
+{
+    if (!dialogoAbierto())
+        return;
+
+    ++paginaActual;
+    if (paginaActual < paginasDialogo.size())
+    {
+        mostrarPaginaActual();
+        return;
+    }
+
+    // No hay más páginas: se cierra.
+    paginasDialogo.clear();
+    paginaActual = 0;
+    fondoDialogo->setVisible(false);
+    retratoDialogo->setVisible(false);
+    nombreDialogo->setVisible(false);
+    textoDialogo->setVisible(false);
+    indicadorDialogo->setVisible(false);
+}
+
+bool Nivel::dialogoAbierto() const
+{
+    return fondoDialogo != nullptr && fondoDialogo->isVisible();
+}
+
+// ===========================================================================
+// Profundidad por id y HUD
+// ===========================================================================
+
+void Nivel::fijarProfundidadObjeto(int idTiled, double profundidad)
+{
+    auto encontrado = spritesPorId.find(idTiled);
+    if (encontrado != spritesPorId.end())
+        encontrado->second->setZValue(profundidad);
+}
+
+void Nivel::crearHUD()
+{
+    const QPointF origen(limites.left() + 14, limites.top() + 12);
+    const double ancho = 180.0;
+    const double alto = 14.0;
+
+    QFont fuente;
+    fuente.setPointSize(9);
+    fuente.setBold(true);
+
+    // Dos filas: vida y energía. Cada una con fondo, barra y texto.
+    QGraphicsRectItem **barras[] = {&barraVida, &barraEnergia};
+    QGraphicsSimpleTextItem **textos[] = {&textoVida, &textoEnergia};
+    const QColor colores[] = {QColor(200, 50, 50), QColor(70, 150, 230)};
+
+    for (int i = 0; i < 2; ++i)
+    {
+        const QRectF marco(origen.x() + 84, origen.y() + i * (alto + 8), ancho, alto);
+
+        QGraphicsRectItem *fondo = new QGraphicsRectItem(marco.adjusted(-2, -2, 2, 2));
+        fondo->setBrush(QColor(20, 20, 20, 200));
+        fondo->setPen(QPen(QColor(205, 180, 120), 1.5));
+        fondo->setZValue(Profundidad::INTERFAZ);
+        agregarElemento(fondo);
+
+        *barras[i] = new QGraphicsRectItem(marco);
+        (*barras[i])->setBrush(colores[i]);
+        (*barras[i])->setPen(Qt::NoPen);
+        (*barras[i])->setZValue(Profundidad::INTERFAZ + 1);
+        agregarElemento(*barras[i]);
+
+        *textos[i] = new QGraphicsSimpleTextItem();
+        (*textos[i])->setFont(fuente);
+        (*textos[i])->setBrush(QColor(245, 240, 225));
+        (*textos[i])->setPos(origen.x(), marco.top() - 2);
+        (*textos[i])->setZValue(Profundidad::INTERFAZ + 1);
+        agregarElemento(*textos[i]);
+    }
+}
+
+void Nivel::actualizarHUD(int vida, int vidaMaxima, double energia, double energiaMaxima)
+{
+    if (barraVida == nullptr)
+        crearHUD();
+
+    const double ancho = 180.0;
+    const double fraccionVida = vidaMaxima > 0 ? qBound(0.0, double(vida) / vidaMaxima, 1.0) : 0.0;
+    const double fraccionEnergia = energiaMaxima > 0 ? qBound(0.0, energia / energiaMaxima, 1.0) : 0.0;
+
+    QRectF rect = barraVida->rect();
+    rect.setWidth(ancho * fraccionVida);
+    barraVida->setRect(rect);
+
+    rect = barraEnergia->rect();
+    rect.setWidth(ancho * fraccionEnergia);
+    barraEnergia->setRect(rect);
+
+    textoVida->setText(QString("Vida %1").arg(vida));
+    textoEnergia->setText(QString("Energía %1").arg(int(energia)));
 }

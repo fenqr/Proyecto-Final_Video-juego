@@ -3,6 +3,8 @@
 
 #include "personaje.h"
 
+#include <QPointF>
+
 // Orientación de Robin en la vista cenital.
 enum class Direccion
 {
@@ -10,6 +12,16 @@ enum class Direccion
     Abajo,
     Izquierda,
     Derecha
+};
+
+// Qué está haciendo Robin. Mientras no esté en Normal, no puede moverse.
+enum class EstadoRobin
+{
+    Normal,      // caminar o reposo
+    Atacando,    // ataque básico (J)
+    Especial,    // Hana Hana no Mi (K)
+    Herida,      // retroceso breve al recibir un golpe
+    Derrotada    // sin vida
 };
 
 // Protagonista controlada por el jugador.
@@ -26,17 +38,35 @@ public:
     void actualizar(double dt) override;
 
     Direccion obtenerOrientacion() const;
+    QPointF obtenerVectorOrientacion() const;   // (1,0), (-1,0), (0,1) o (0,-1)
     bool estaEnMovimiento() const;
 
-    // Energía para Hana Hana no Mi (la lógica se implementará más adelante)
+    // Energía para Hana Hana no Mi: se recupera progresivamente.
     double obtenerEnergia() const;
     double obtenerEnergiaMaxima() const;
+    bool consumirEnergia(double cantidad);   // false si no alcanza
+
+    // Combate
+    bool puedeActuar() const;                // estado Normal
+    bool iniciarAtaque();                    // false si aún está en enfriamiento
+    void iniciarEspecial();                  // animación de Hana Hana
+    // Daño con retroceso e invulnerabilidad breve. Las penalizaciones del
+    // acertijo pasan ignorarInvulnerabilidad = true para aplicarse siempre.
+    void recibirGolpe(int danio, bool ignorarInvulnerabilidad = false);
+    bool esInvulnerable() const;
+    EstadoRobin obtenerEstado() const;
+    bool animacionDerrotaTerminada() const;
+
+    // Vuelve a empezar con vida y energía completas (tras ser derrotada).
+    void reaparecer(const QPointF &posicionInicial);
 
 private:
     void cargarAnimaciones();
     void calcularVelocidad();
     void actualizarOrientacion();
     void seleccionarAnimacion();
+    void cambiarEstado(EstadoRobin nuevo);
+    double duracion(const Animacion &animacion) const;
 
     int ejeX;
     int ejeY;
@@ -44,6 +74,11 @@ private:
 
     double energia;
     double energiaMaxima;
+
+    EstadoRobin estado;
+    double tiempoEstado;          // segundos en el estado actual
+    double enfriamientoAtaque;    // segundos hasta poder atacar otra vez
+    double tiempoInvulnerable;    // segundos de invulnerabilidad restantes
 
     // Fotogramas precargados del nivel 1. Los perfiles miran a la derecha;
     // para la izquierda se reflejan en tiempo de dibujo.
@@ -53,6 +88,13 @@ private:
     Animacion caminarAbajo;
     Animacion caminarLado;
     Animacion caminarArriba;
+
+    Animacion ataqueLado;    // golpe de perfil (derecha; reflejado = izquierda)
+    Animacion ataqueFrente;  // golpe de frente (abajo)
+    Animacion ataqueEspalda; // de espaldas (arriba)
+    Animacion especial;      // Hana Hana no Mi
+    Animacion herida;
+    Animacion derrota;
 };
 
 #endif // ROBIN_H

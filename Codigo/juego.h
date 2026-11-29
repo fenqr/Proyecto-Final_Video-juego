@@ -7,6 +7,7 @@
 #include <QElapsedTimer>
 
 #include "nivel.h"
+#include "guardian.h"
 
 class QTimer;
 class QKeyEvent;
@@ -18,7 +19,7 @@ class Juego : public QMainWindow
     Q_OBJECT
 
 public:
-    explicit Juego(QWidget *parent = nullptr);
+    explicit Juego(Dificultad dificultad, QWidget *parent = nullptr);
     ~Juego();
 
 protected:
@@ -40,6 +41,7 @@ private:
     QTimer *temporizador;
     QElapsedTimer reloj;
 
+    Dificultad dificultad;   // elegida al iniciar; no cambia durante la partida
     Nivel *nivelActual;      // propiedad de Juego
     EstadoTeclado teclas;
 };

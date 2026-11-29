@@ -1,0 +1,136 @@
+#ifndef GUARDIAN_H
+#define GUARDIAN_H
+
+#include "personaje.h"
+
+#include <QPointF>
+#include <QString>
+
+// Dificultad elegida al iniciar la partida (no cambia automáticamente).
+enum class Dificultad
+{
+    Facil,
+    Normal,
+    Dificil
+};
+
+// Parámetros del guardián según la dificultad y su forma.
+struct ConfiguracionGuardian
+{
+    int vida;
+    int danio;
+    double probabilidadEsquiva;  // 0..1, probabilidad base al estar preparado
+    double intervaloAtaque;      // s entre ataques
+    double rapidez;              // px/s al perseguir
+    double rangoDeteccion;       // px
+    double rangoAtaque;          // px
+};
+
+enum class TipoAtaque
+{
+    Normal,    // J
+    Especial   // K (Hana Hana no Mi)
+};
+
+// Decisiones posibles del agente.
+enum class EstadoGuardian
+{
+    Patrullar,
+    Perseguir,
+    Atacar,
+    Esquivar,
+    Regresar,
+    Herido,
+    Derrotado
+};
+
+// Lo que el guardián percibe en cada actualización.
+struct Percepcion
+{
+    double distancia = 1e9;            // a los pies de Robin
+    QPointF direccionARobin;           // vector unitario
+    bool robinDetectada = false;       // dentro del rango de detección
+    bool robinEnRangoAtaque = false;
+    bool robinVulnerable = false;      // viva y sin invulnerabilidad
+};
+
+// Registro de interacciones reales: es la memoria del agente y debe
+// conservarse para la revancha del nivel 2.
+struct HistorialGuardian
+{
+    int ataquesNormalesRecibidos = 0;
+    int ataquesEspecialesRecibidos = 0;
+    int esquivasNormales = 0;
+    int esquivasEspeciales = 0;
+    int golpesAcertados = 0;
+};
+
+// Agente inteligente: percepción, razonamiento, acción y aprendizaje.
+class Guardian : public Personaje
+{
+public:
+    explicit Guardian(const ConfiguracionGuardian &configuracion);
+
+    static ConfiguracionGuardian configuracionNivel1(Dificultad dificultad);
+    static ConfiguracionGuardian configuracionFinal(Dificultad dificultad);   // nivel 2
+
+    void establecerPuntoInicial(const QPointF &punto);
+    void restablecer();   // vuelve al punto inicial con vida completa (conserva el historial)
+
+    // ---- Agente -----------------------------------------------------------
+    void percibir(const QPointF &posicionRobin, bool robinVulnerable);
+    void razonar();
+    void actuar(double dt);
+    void actualizar(double dt) override;   // actuar + animación
+
+    // Robin ataca: el guardián decide si esquiva y aprende de la interacción.
+    // Devuelve true si el ataque lo alcanzó.
+    bool recibirAtaque(TipoAtaque tipo, int danio);
+
+    // true una sola vez por ataque, en el fotograma en que el golpe toca el suelo.
+    bool golpeEnEsteMomento();
+    int obtenerDanio() const;
+    double obtenerRangoAtaque() const;
+    void registrarGolpeAcertado();
+
+    EstadoGuardian obtenerEstado() const;
+    bool estaDerrotado() const;
+    const HistorialGuardian &obtenerHistorial() const;
+    QString describirAprendizaje() const;
+
+private:
+    // Aprendizaje: registra cada ataque recibido y si lo esquivó.
+    void aprender(TipoAtaque tipo, bool esquivado);
+    double probabilidadEsquivar(TipoAtaque tipo) const;
+    bool predominanEspeciales() const;
+    bool predominanNormales() const;
+
+    void cargarAnimaciones();
+    void cambiarEstado(EstadoGuardian nuevo);
+    void moverHacia(const QPointF &direccion, double factorRapidez);
+    void seleccionarAnimacion();
+    double duracion(const Animacion &animacion) const;
+
+    ConfiguracionGuardian configuracion;
+    HistorialGuardian historial;
+    Percepcion percepcion;
+
+    EstadoGuardian estado;
+    double tiempoEstado;
+    double enfriamientoAtaque;
+    bool golpeAplicado;
+    QPointF direccionEsquiva;
+
+    QPointF puntoInicial;
+    double tiempoPatrulla;
+    QPointF orientacion;   // última dirección de movimiento
+
+    // Animaciones del nivel 1 (hoja "caminar": f01 frente, f02 espaldas,
+    // f03 izquierda, f04 derecha; "ataque": mismas filas).
+    Animacion caminarAbajo, caminarArriba, caminarIzquierda, caminarDerecha;
+    Animacion ataqueAbajo, ataqueArriba, ataqueIzquierda, ataqueDerecha;
+    Animacion herido;
+    Animacion derrota;
+};
+
+#endif // GUARDIAN_H
