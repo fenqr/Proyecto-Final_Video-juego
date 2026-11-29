@@ -17,6 +17,16 @@ struct EstadoTeclado
     bool derecha = false;
 };
 
+// Capas de dibujo (valores de setZValue).
+// Los personajes, estructuras, decoración y objetos usarán como Z la
+// coordenada y de su base (0 a la altura de la escena), así que quedan
+// entre el terreno y la interfaz.
+namespace Profundidad
+{
+constexpr double TERRENO = -1000.0;
+constexpr double INTERFAZ = 10000.0;
+}
+
 // Clase base abstracta de Nivel1 y Nivel2.
 class Nivel
 {
