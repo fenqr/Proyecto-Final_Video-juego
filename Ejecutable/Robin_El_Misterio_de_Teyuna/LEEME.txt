@@ -1,0 +1,4 @@
+Robin: El misterio de Teyuna - ejecutable para Windows (64 bits)
+
+Abrir Proyectofinal.exe. No mover el .exe fuera de esta carpeta:
+necesita las DLL y las carpetas de plugins que la acompañan.
