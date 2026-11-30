@@ -10,7 +10,6 @@ int main(int argc, char *argv[])
 {
     QApplication a(argc, argv);
 
-    // Selección de dificultad al iniciar (no cambia durante la partida).
     const QStringList opciones = {"Fácil", "Normal", "Difícil"};
     bool aceptado = false;
     const QString eleccion = QInputDialog::getItem(nullptr, "Robin - El misterio de Teyuna",
@@ -33,7 +32,6 @@ int main(int argc, char *argv[])
     }
     catch (const std::exception &error)
     {
-        // Recurso esencial ausente u otro error de inicialización.
         QMessageBox::critical(nullptr, "Error al iniciar Teyuna", error.what());
         return 1;
     }

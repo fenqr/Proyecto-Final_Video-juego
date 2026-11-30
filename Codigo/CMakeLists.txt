@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.19)
 project(Proyectofinal LANGUAGES CXX)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets Multimedia)
 
 qt_standard_project_setup()
 set(CMAKE_AUTORCC ON)
@@ -28,6 +28,8 @@ qt_add_executable(Proyectofinal
     dificultad.h
     cinematicafinal.cpp
     cinematicafinal.h
+    gestoraudio.cpp
+    gestoraudio.h
     pilar.cpp
     pilar.h
     puzzle.cpp
@@ -41,6 +43,7 @@ target_link_libraries(Proyectofinal
     PRIVATE
         Qt::Core
         Qt::Widgets
+        Qt::Multimedia
 )
 
 install(TARGETS Proyectofinal

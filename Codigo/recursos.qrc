@@ -10,6 +10,30 @@
     <file>recursos/interfaz/cinematicas/final/escena_03.png</file>
     <file>recursos/interfaz/cinematicas/final/escena_04.png</file>
     <file>recursos/interfaz/cinematicas/final/escena_05.png</file>
+    <file>recursos/audio/efectos/ataque_especial.wav</file>
+    <file>recursos/audio/efectos/error_acertijo.wav</file>
+    <file>recursos/audio/efectos/hana_hana.wav</file>
+    <file>recursos/audio/efectos/pilar.wav</file>
+    <file>recursos/audio/efectos/puerta.wav</file>
+    <file>recursos/audio/musica/final.mp3</file>
+    <file>recursos/audio/musica/introduccion.mp3</file>
+    <file>recursos/audio/musica/menu.mp3</file>
+    <file>recursos/audio/musica/nivel1.mp3</file>
+    <file>recursos/audio/musica/nivel2.mp3</file>
+    <file>recursos/audio/voces/alivio.wav</file>
+    <file>recursos/audio/voces/ataque.wav</file>
+    <file>recursos/audio/voces/dano.wav</file>
+    <file>recursos/audio/voces/dano_2.wav</file>
+    <file>recursos/audio/voces/emocion.wav</file>
+    <file>recursos/audio/voces/logro.wav</file>
+    <file>recursos/audio/voces/muerte.wav</file>
+    <file>recursos/audio/voces/oh.wav</file>
+    <file>recursos/audio/voces/risa.wav</file>
+    <file>recursos/audio/voces/salto.wav</file>
+    <file>recursos/audio/voces/salto_2.wav</file>
+    <file>recursos/audio/voces/sorpresa.wav</file>
+    <file>recursos/audio/voces/vamos.wav</file>
+    <file>recursos/audio/voces/ya_veo.wav</file>
     <file>recursos/interfaz/retratos/f01_c01.png</file>
     <file>recursos/interfaz/retratos/f01_c02.png</file>
     <file>recursos/interfaz/retratos/f01_c03.png</file>

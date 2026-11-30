@@ -1,4 +1,5 @@
 #include "robin.h"
+#include "gestoraudio.h"
 
 #include <QGraphicsPixmapItem>
 #include <QtMath>
@@ -6,23 +7,20 @@
 
 namespace
 {
-// Valores provisionales (pendientes de balance).
 constexpr int VIDA_INICIAL = 100;
-constexpr double RAPIDEZ_INICIAL = 150.0;      // px/s
+constexpr double RAPIDEZ_INICIAL = 150.0;
 constexpr double ENERGIA_MAXIMA = 100.0;
-constexpr double RECUPERACION_ENERGIA = 5.0;   // por segundo
-constexpr double RETRASO_RECUPERACION = 3.0;   // s sin consumir antes de regenerar
-constexpr double ENFRIAMIENTO_ESPECIAL = 4.0;  // s entre usos de Hana Hana
+constexpr double RECUPERACION_ENERGIA = 5.0;
+constexpr double RETRASO_RECUPERACION = 3.0;
+constexpr double ENFRIAMIENTO_ESPECIAL = 4.0;
 
-// Combate
-constexpr double ENFRIAMIENTO_ATAQUE = 0.45;   // s entre ataques básicos
-constexpr double INVULNERABILIDAD = 0.9;       // s tras recibir un golpe
+constexpr double ENFRIAMIENTO_ATAQUE = 0.45;
+constexpr double INVULNERABILIDAD = 0.9;
 
-// Apariencia
-constexpr double ALTURA_VISIBLE = 64.0;        // altura real de Robin en la escena, px
-const Qt::TransformationMode MODO_ESCALADO = Qt::FastTransformation;   // pixel art nítido
-constexpr double SEGUNDOS_REPOSO = 0.25;       // sin efecto mientras el reposo sea estático
-constexpr double SEGUNDOS_CAMINAR = 0.12;      // por fotograma
+constexpr double ALTURA_VISIBLE = 64.0;
+const Qt::TransformationMode MODO_ESCALADO = Qt::FastTransformation;
+constexpr double SEGUNDOS_REPOSO = 0.25;
+constexpr double SEGUNDOS_CAMINAR = 0.12;
 constexpr double SEGUNDOS_ATAQUE = 0.08;
 constexpr double SEGUNDOS_ESPECIAL = 0.08;
 constexpr double SEGUNDOS_HERIDA = 0.15;
@@ -35,38 +33,29 @@ const QString CARPETA_ATAQUE = ":/recursos/nivel1/robin/ataque";
 const QString CARPETA_ESPECIAL = ":/recursos/nivel1/robin/especial";
 const QString CARPETA_DANIO = ":/recursos/nivel1/robin/danio_derrota";
 
-// ---- Modo lateral (nivel 2) ----------------------------------------------
-constexpr double RAPIDEZ_LATERAL = 220.0;      // px/s
-constexpr double GRAVEDAD = 900.0;             // px/s²
-constexpr double IMPULSO_SALTO = 480.0;        // px/s hacia arriba
-constexpr double VELOCIDAD_CAIDA_MAXIMA = 720.0;   // px/s (evita atravesar bloques)
-// Margen para saltar justo después de salir de un borde (sigue siendo un
-// único salto: no permite saltar de nuevo en el aire).
-constexpr double MARGEN_SALTO_BORDE = 0.08;    // s
-constexpr double DURACION_ATERRIZAJE = 0.10;   // s que se muestra la pose de caída
+constexpr double RAPIDEZ_LATERAL = 220.0;
+constexpr double GRAVEDAD = 900.0;
+constexpr double IMPULSO_SALTO = 480.0;
+constexpr double VELOCIDAD_CAIDA_MAXIMA = 720.0;
+
+constexpr double MARGEN_SALTO_BORDE = 0.08;
+constexpr double DURACION_ATERRIZAJE = 0.10;
 
 const QString CARPETA_MOVIMIENTO_LATERAL = ":/recursos/nivel2/robin/movimiento";
 const QString CARPETA_SALTO_LATERAL = ":/recursos/nivel2/robin/salto";
 const QString CARPETA_COMBATE_LATERAL = ":/recursos/nivel2/robin/combate";
-// combate (lienzo 341x512): el sombrero mide 140 px frente a los 160 px de
-// "movimiento", así que se dibuja 160/140 veces más grande para que Robin
-// conserve sus 64 px.
+
 constexpr double ESCALA_RELATIVA_COMBATE = 160.0 / 140.0;
-constexpr double SEGUNDOS_ATAQUE_LATERAL = 0.07;     // 6 fotogramas = 0,42 s
-constexpr double SEGUNDOS_ESPECIAL_LATERAL = 0.09;   // 6 fotogramas = 0,54 s
-constexpr double SEGUNDOS_HERIDA_LATERAL = 0.07;     // 6 fotogramas = 0,42 s
+constexpr double SEGUNDOS_ATAQUE_LATERAL = 0.07;
+constexpr double SEGUNDOS_ESPECIAL_LATERAL = 0.09;
+constexpr double SEGUNDOS_HERIDA_LATERAL = 0.07;
 constexpr double SEGUNDOS_DERROTA_LATERAL = 0.14;
 
-// Medidas de los PNG del nivel 2 (para conservar las proporciones):
-//   movimiento (lienzo 400x670): Robin de pie mide 543 px de alto.
-//   salto (lienzo 239x234): el sombrero mide 69,5 px de ancho frente a los
-//   160 px de "movimiento", es decir, el dibujo está a 1/2,30 de su escala.
 constexpr double ALTURA_PNG_REPOSO_LATERAL = 543.0;
 constexpr double ESCALA_RELATIVA_SALTO = 160.0 / 69.5;
 constexpr double SEGUNDOS_REPOSO_LATERAL = 0.18;
 constexpr double SEGUNDOS_CORRER_LATERAL = 0.09;
 
-// danio_derrota usa nombres fNN.png (una sola fila).
 std::vector<QString> rutasDanio(int primero, int ultimo)
 {
     std::vector<QString> rutas;
@@ -101,9 +90,6 @@ Robin::Robin()
 
 void Robin::cargarAnimaciones()
 {
-    // Movimiento (identificado en las hojas numeradas):
-    //   reposo  f01_c01 frente, f02_c01 espaldas, f03_c01 perfil derecha
-    //   caminar f01 frente, f03 perfil derecha; caminar_arriba f01 espaldas
     reposoAbajo  = cargarAnimacion(rutasDeFila(CARPETA_REPOSO, 1, 1, 1),
                                    ALTURA_VISIBLE, SEGUNDOS_REPOSO, MODO_ESCALADO);
     reposoArriba = cargarAnimacion(rutasDeFila(CARPETA_REPOSO, 2, 1, 1),
@@ -117,8 +103,6 @@ void Robin::cargarAnimaciones()
     caminarArriba = cargarAnimacion(rutasDeFila(CARPETA_CAMINAR_ARRIBA, 1, 1, 4),
                                     ALTURA_VISIBLE, SEGUNDOS_CAMINAR, MODO_ESCALADO);
 
-    // Tamaño lógico para los límites: solo las animaciones de movimiento
-    // (la pose tendida de la derrota no debe ensancharlo).
     double ancho = 0.0;
     double alto = 0.0;
     const Animacion *movimiento[] = {&reposoAbajo, &reposoArriba, &reposoLado,
@@ -130,10 +114,6 @@ void Robin::cargarAnimaciones()
     }
     establecerTamanio(QSizeF(ancho, alto));
 
-    // Combate (hoja "ataque": en cada fila c01 frente, c02-c03 golpe, c04 espaldas):
-    //   f04_c01-c04 golpe de perfil hacia la derecha
-    //   f02_c01-c03 golpe de frente
-    //   f01_c04 / f03_c04 de espaldas
     ataqueLado = cargarAnimacion(rutasDeFila(CARPETA_ATAQUE, 4, 1, 4),
                                  ALTURA_VISIBLE, SEGUNDOS_ATAQUE, MODO_ESCALADO);
     ataqueFrente = cargarAnimacion(rutasDeFila(CARPETA_ATAQUE, 2, 1, 3),
@@ -141,24 +121,22 @@ void Robin::cargarAnimaciones()
     ataqueEspalda = cargarAnimacion({CARPETA_ATAQUE + "/f01_c04.png",
                                      CARPETA_ATAQUE + "/f03_c04.png"},
                                     ALTURA_VISIBLE, SEGUNDOS_ATAQUE * 2, MODO_ESCALADO);
-    // especial f01_c01-c07: brazos cruzados con pétalos (Hana Hana no Mi)
+
     especial = cargarAnimacion(rutasDeFila(CARPETA_ESPECIAL, 1, 1, 7),
                                ALTURA_VISIBLE, SEGUNDOS_ESPECIAL, MODO_ESCALADO);
-    // danio_derrota f01-f02 golpe recibido, f03-f07 caída
+
     herida = cargarAnimacion(rutasDanio(1, 2), ALTURA_VISIBLE, SEGUNDOS_HERIDA, MODO_ESCALADO);
     derrota = cargarAnimacion(rutasDanio(3, 7), ALTURA_VISIBLE, SEGUNDOS_DERROTA, MODO_ESCALADO);
 }
 
 void Robin::establecerIntencionMovimiento(int nuevoEjeX, int nuevoEjeY)
 {
-    // Durante un ataque, el poder, un golpe recibido o la derrota no se mueve.
     if (estado != EstadoRobin::Normal)
     {
         nuevoEjeX = 0;
         nuevoEjeY = 0;
     }
 
-    // Se limita cada eje a -1, 0 o 1.
     ejeX = (nuevoEjeX > 0) - (nuevoEjeX < 0);
     ejeY = (nuevoEjeY > 0) - (nuevoEjeY < 0);
 
@@ -175,8 +153,6 @@ void Robin::detener()
 
 void Robin::actualizar(double dt)
 {
-    // La energía se recupera progresivamente, pero solo después de pasar
-    // RETRASO_RECUPERACION segundos desde el último consumo.
     tiempoDesdeConsumo += dt;
     if (estado != EstadoRobin::Derrotada && tiempoDesdeConsumo >= RETRASO_RECUPERACION)
         energia = std::min(energiaMaxima, energia + RECUPERACION_ENERGIA * dt);
@@ -187,7 +163,6 @@ void Robin::actualizar(double dt)
     tiempoEstado += dt;
     tiempoDesdeAterrizaje += dt;
 
-    // Las acciones temporales terminan al acabar su animación.
     if ((estado == EstadoRobin::Atacando && tiempoEstado >= duracion(animacionAtaqueActual()))
         || (estado == EstadoRobin::Especial && tiempoEstado >= duracion(animacionEspecialActual()))
         || (estado == EstadoRobin::Herida && tiempoEstado >= duracion(animacionHeridaActual())))
@@ -195,12 +170,10 @@ void Robin::actualizar(double dt)
         cambiarEstado(EstadoRobin::Normal);
     }
 
-    // En modo lateral el nivel ya movió a Robin con su paso físico fijo.
     if (!modoLateral)
         desplazar(dt);
     seleccionarAnimacion();
 
-    // La derrota se queda en su último fotograma.
     const Animacion &animacionDerrota = animacionDerrotaActual();
     if (estado != EstadoRobin::Derrotada
         || tiempoEstado < duracion(animacionDerrota) - animacionDerrota.segundosPorFotograma)
@@ -208,7 +181,6 @@ void Robin::actualizar(double dt)
         avanzarAnimacion(dt);
     }
 
-    // Parpadeo mientras es invulnerable.
     if (sprite != nullptr)
     {
         const bool oculto = tiempoInvulnerable > 0.0 && estado != EstadoRobin::Derrotada
@@ -267,7 +239,7 @@ void Robin::reducirEnergia(double cantidad)
         return;
 
     energia = std::max(0.0, energia - cantidad);
-    tiempoDesdeConsumo = 0.0;   // cuenta como gasto: la regeneración espera de nuevo
+    tiempoDesdeConsumo = 0.0;
 }
 
 bool Robin::puedeActuar() const
@@ -283,6 +255,7 @@ bool Robin::iniciarAtaque()
     enfriamientoAtaque = ENFRIAMIENTO_ATAQUE;
     cambiarEstado(EstadoRobin::Atacando);
     detenerAccion();
+    GestorAudio::voz(GestorAudio::Voz::Ataque);
     return true;
 }
 
@@ -313,6 +286,16 @@ void Robin::recibirGolpe(int danio, bool ignorarInvulnerabilidad)
     tiempoInvulnerable = INVULNERABILIDAD;
     detenerAccion();
     cambiarEstado(estaVivo() ? EstadoRobin::Herida : EstadoRobin::Derrotada);
+
+    if (estaVivo())
+    {
+        GestorAudio::voz(GestorAudio::Voz::Dano);
+    }
+    else
+    {
+        GestorAudio::instancia()->detenerEfectos();
+        GestorAudio::voz(GestorAudio::Voz::Muerte);
+    }
 }
 
 bool Robin::esInvulnerable() const
@@ -365,15 +348,12 @@ void Robin::calcularVelocidad()
         return;
     }
 
-    // Normalización: en diagonal la rapidez sigue siendo 150 px/s.
     const double longitud = qSqrt(double(ejeX * ejeX + ejeY * ejeY));
     velocidad = QPointF(ejeX / longitud, ejeY / longitud) * rapidez;
 }
 
 void Robin::actualizarOrientacion()
 {
-    // Si está quieta conserva la última orientación.
-    // En diagonal prevalece la dirección horizontal.
     if (ejeX > 0)
         orientacion = Direccion::Derecha;
     else if (ejeX < 0)
@@ -390,7 +370,6 @@ void Robin::seleccionarAnimacion()
 
     if (modoLateral)
     {
-        // Vista lateral: todas las acciones usan los dibujos de perfil del nivel 2.
         switch (estado)
         {
         case EstadoRobin::Atacando:  reproducirAnimacion(&ataqueLateral, izquierda); return;
@@ -456,26 +435,17 @@ void Robin::seleccionarAnimacion()
     }
 }
 
-// ===========================================================================
-// Modo lateral (nivel 2)
-// ===========================================================================
-
 void Robin::activarModoLateral()
 {
     if (modoLateral)
         return;
 
-    // movimiento f01_c01-c06: reposo (respiración); f02_c01-c06: correr.
-    // Ambas filas comparten lienzo y escala: Robin de pie mide 64 px.
     const double factor = ALTURA_VISIBLE / ALTURA_PNG_REPOSO_LATERAL;
     reposoLateral = cargarAnimacionEscalada(rutasDeFila(CARPETA_MOVIMIENTO_LATERAL, 1, 1, 6),
                                             factor, SEGUNDOS_REPOSO_LATERAL, MODO_ESCALADO, false);
     correrLateral = cargarAnimacionEscalada(rutasDeFila(CARPETA_MOVIMIENTO_LATERAL, 2, 1, 6),
                                             factor, SEGUNDOS_CORRER_LATERAL, MODO_ESCALADO, false);
 
-    // salto f01_c01-c06: preparación, impulso, subida, punto alto, caída y
-    // aterrizaje. Cada pose es una animación de un fotograma; se elige según
-    // la velocidad vertical. Misma escala que el resto (ver medidas arriba).
     const std::vector<QString> rutasSalto = rutasDeFila(CARPETA_SALTO_LATERAL, 1, 1, 6);
     for (std::size_t i = 0; i < posesSalto.size(); ++i)
     {
@@ -483,7 +453,6 @@ void Robin::activarModoLateral()
                                                 1.0, MODO_ESCALADO, true);
     }
 
-    // combate f01-f04: ataque, Hana Hana, herida y derrota (de perfil).
     const double factorCombate = factor * ESCALA_RELATIVA_COMBATE;
     ataqueLateral = cargarAnimacionEscalada(rutasDeFila(CARPETA_COMBATE_LATERAL, 1, 1, 6),
                                             factorCombate, SEGUNDOS_ATAQUE_LATERAL,
@@ -518,7 +487,7 @@ void Robin::establecerIntencionLateral(int nuevoEjeX)
 
     ejeX = (nuevoEjeX > 0) - (nuevoEjeX < 0);
     ejeY = 0;
-    velocidad.setX(ejeX * RAPIDEZ_LATERAL);   // la componente vertical la lleva la gravedad
+    velocidad.setX(ejeX * RAPIDEZ_LATERAL);
     actualizarOrientacion();
 }
 
@@ -531,7 +500,6 @@ void Robin::aplicarGravedad(double dt)
 
 bool Robin::saltar()
 {
-    // Un solo salto: desde el suelo o en el margen breve tras dejar un borde.
     const bool puede = enSuelo || (!saltoUsado && tiempoEnAire <= MARGEN_SALTO_BORDE);
     if (!puede || estado != EstadoRobin::Normal)
         return false;
@@ -539,6 +507,7 @@ bool Robin::saltar()
     velocidad.setY(-IMPULSO_SALTO);
     enSuelo = false;
     saltoUsado = true;
+    GestorAudio::voz(GestorAudio::Voz::Salto);
     return true;
 }
 
@@ -574,34 +543,32 @@ void Robin::reiniciarFisicaLateral()
 {
     velocidad = QPointF(0.0, 0.0);
     enSuelo = false;
-    saltoUsado = true;            // no puede saltar hasta tocar el suelo
+    saltoUsado = true;
     tiempoEnAire = 0.0;
     tiempoDesdeAterrizaje = DURACION_ATERRIZAJE;
 }
 
 void Robin::seleccionarAnimacionLateral()
 {
-    // Los dibujos miran a la derecha; a la izquierda se reflejan.
     const bool izquierda = orientacion == Direccion::Izquierda;
 
     if (!enSuelo)
     {
-        // Pose según la velocidad vertical (negativa = sube).
         const double vy = velocidad.y();
-        std::size_t pose = 4;                  // c05 cayendo
+        std::size_t pose = 4;
         if (vy < -300.0)
-            pose = 1;                          // c02 impulso
+            pose = 1;
         else if (vy < -90.0)
-            pose = 2;                          // c03 subiendo
+            pose = 2;
         else if (vy < 120.0)
-            pose = 3;                          // c04 punto más alto
+            pose = 3;
         reproducirAnimacion(&posesSalto[pose], izquierda);
         return;
     }
 
     if (tiempoDesdeAterrizaje < DURACION_ATERRIZAJE)
     {
-        reproducirAnimacion(&posesSalto[5], izquierda);   // c06 aterrizaje
+        reproducirAnimacion(&posesSalto[5], izquierda);
         return;
     }
 
@@ -633,8 +600,6 @@ const Animacion &Robin::animacionDerrotaActual() const
 
 void Robin::detenerAccion()
 {
-    // En vista lateral solo se frena el avance: la gravedad sigue actuando
-    // (si estaba en el aire, termina de caer).
     if (modoLateral)
     {
         ejeX = 0;

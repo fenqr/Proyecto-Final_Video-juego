@@ -1,0 +1,24 @@
+aventura.mpeg -> recursos/audio/musica/nivel1.mp3
+menu robin.mp3 -> recursos/audio/musica/menu.mp3
+primer cinematica.mp3 -> recursos/audio/musica/introduccion.mp3
+cinematica final.mp3 -> recursos/audio/musica/final.mp3
+into_the_ruined_temple.mp3 -> recursos/audio/musica/nivel2.mp3
+error pilar.mp3 -> recursos/audio/efectos/error_acertijo.wav
+ataque especial.mpeg -> recursos/audio/efectos/ataque_especial.wav
+hana hana no mi.mpeg -> recursos/audio/efectos/hana_hana.wav
+puerta roca abriendose.mpeg -> recursos/audio/efectos/puerta.wav
+activacion pilares.mpeg -> recursos/audio/efectos/pilar.wav
+alivio.wav -> recursos/audio/voces/alivio.wav
+sorpresa.wav -> recursos/audio/voces/sorpresa.wav
+oh...wav -> recursos/audio/voces/oh.wav
+muerte.ogg -> recursos/audio/voces/muerte.wav
+vamos.ogg -> recursos/audio/voces/vamos.wav
+robin luego de lograr algo.ogg -> recursos/audio/voces/logro.wav
+risa.ogg -> recursos/audio/voces/risa.wav
+emocion.ogg -> recursos/audio/voces/emocion.wav
+ya veo.ogg -> recursos/audio/voces/ya_veo.wav
+ataque.ogg -> recursos/audio/voces/ataque.wav
+dano 2.ogg -> recursos/audio/voces/dano_2.wav
+dano.ogg -> recursos/audio/voces/dano.wav
+salto 2.ogg -> recursos/audio/voces/salto_2.wav
+salto.ogg -> recursos/audio/voces/salto.wav

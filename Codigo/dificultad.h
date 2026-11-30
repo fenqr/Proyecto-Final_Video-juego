@@ -1,8 +1,6 @@
 #ifndef DIFICULTAD_H
 #define DIFICULTAD_H
 
-// Dificultad elegida al iniciar la partida. No cambia durante el juego
-// (no hay dificultad adaptativa).
 enum class Dificultad
 {
     Facil,
@@ -10,33 +8,24 @@ enum class Dificultad
     Dificil
 };
 
-// Todos los parámetros que dependen de la dificultad en el nivel 2, en un
-// solo lugar. (El nivel 1 conserva su tabla aprobada en
-// Guardian::configuracionNivel1.) Las capacidades físicas de Robin no
-// dependen de la dificultad.
 struct ParametrosDificultad
 {
-    // Plataformas móviles: desplazamiento = A · sin(2π·f·t + fase)
-    double frecuenciaPlataformas;   // Hz
+    double frecuenciaPlataformas;
 
-    // Derrumbe del templo: las rocas caen en oleadas
-    double intervaloOleada;         // s entre oleadas
-    int rocasMinimas;               // rocas por oleada (mínimo y máximo)
+    double intervaloOleada;
+    int rocasMinimas;
     int rocasMaximas;
     int danioRoca;
-    double tiempoEscape;            // s para llegar a fin_derrumbe
+    double tiempoEscape;
 
-    // Guardián final
     int vidaGuardian;
     int danioGuardian;
-    double esquivaGuardian;         // probabilidad base (0..1)
-    double intervaloAtaqueGuardian; // s entre ataques
+    double esquivaGuardian;
+    double intervaloAtaqueGuardian;
 };
 
-// Tabla única: Fácil / Normal / Difícil.
 inline ParametrosDificultad parametrosDificultad(Dificultad dificultad)
 {
-    //        frec  oleada min max daño escape  vida daño esquiva intervalo
     switch (dificultad)
     {
     case Dificultad::Facil:   return {0.3, 1.8, 1, 2, 10, 30.0, 100, 10, 0.20, 2.5};
@@ -46,7 +35,6 @@ inline ParametrosDificultad parametrosDificultad(Dificultad dificultad)
     return {0.5, 1.2, 2, 3, 15, 20.0, 150, 18, 0.45, 1.8};
 }
 
-// Nombre para mostrar (HUD, título de la ventana, selector).
 inline const char *etiquetaDificultad(Dificultad dificultad)
 {
     switch (dificultad)
@@ -58,4 +46,4 @@ inline const char *etiquetaDificultad(Dificultad dificultad)
     return "Normal";
 }
 
-#endif // DIFICULTAD_H
+#endif

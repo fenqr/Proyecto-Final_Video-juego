@@ -15,8 +15,6 @@ class Pilar;
 class QGraphicsPixmapItem;
 class QGraphicsRectItem;
 
-// Nivel 1: terrazas sagradas en vista cenital con cámara fija.
-// El escenario completo se diseña en Tiled (nivel1_verificado.tmj).
 class Nivel1 : public Nivel
 {
 public:
@@ -30,27 +28,21 @@ public:
     Robin *obtenerRobin() const;
     Guardian *obtenerGuardian() const;
 
-    // Condición de victoria: puzzle resuelto, puerta abierta y guardián
-    // derrotado. El nivel termina cuando, cumplida, Robin cruza caminando el
-    // umbral de la puerta; tras el diálogo y el fundido, haFinalizado() es true.
     bool nivelCompletado() const;
     bool haFinalizado() const override;
     int numeroNivel() const override;
 
-    // Lo que el guardián aprendió en este nivel. Juego lo guarda antes de
-    // destruir el nivel para que el guardián final empiece con esa memoria.
     HistorialGuardian obtenerHistorialGuardian() const;
 
 private:
-    // Tablilla arqueológica: nombre del objeto en Tiled y su inscripción.
+
     struct Tablilla
     {
         QString nombreObjeto;
         QString inscripcion;
-        QPointF punto;   // base visible
+        QPointF punto;
     };
 
-    // Preparación
     void corregirProfundidades();
     void crearTablillas();
     void crearPilares();
@@ -59,7 +51,6 @@ private:
     void prepararFundido();
     void crearGuardian();
 
-    // Interacciones
     void interactuar();
     void atacar();
     void usarHanaHana();
@@ -68,7 +59,6 @@ private:
     void comprobarFinNivel();
     std::vector<QString> describirPendientes() const;
 
-    // Actualizaciones por fotograma
     void actualizarGuardian(double dt);
     void buscarDesvioGuardian();
     void actualizarBarraGuardian();
@@ -81,59 +71,51 @@ private:
     void actualizarFinal(double dt);
 
     Dificultad dificultad;
-    Robin *robin;                    // propiedad de Nivel1
-    Guardian *guardian;              // propiedad de Nivel1
+    Robin *robin;
+    Guardian *guardian;
 
-    // Acertijo
     Puzzle puzzle;
-    std::array<Pilar *, 3> pilares;  // propiedad de Nivel1 (memoria dinámica)
+    std::array<Pilar *, 3> pilares;
     std::vector<Tablilla> tablillas;
-    double bloqueoPilares;           // s restantes sin poder activar pilares
+    double bloqueoPilares;
 
-    // Puerta del templo
-    const ObjetoMapa *puerta;        // datos del mapa (no propietario)
+    const ObjetoMapa *puerta;
     std::vector<QPixmap> fotogramasPuerta;
     int fotogramaPuerta;
     double tiempoPuerta;
     bool puertaAnimando;
     bool puertaAbierta;
 
-    // Hana Hana no Mi sobre el pilar lejano
-    QGraphicsPixmapItem *efectoHana; // pertenece al nivel (vector elementos)
+    QGraphicsPixmapItem *efectoHana;
     FotogramasNormalizados animacionHana;
     int fotogramaHana;
     double tiempoHana;
     bool hanaActiva;
-    Pilar *pilarObjetivoHana;        // no propietario
+    Pilar *pilarObjetivoHana;
 
-    // Hana Hana no Mi como ataque (manos que brotan bajo el guardián)
     QGraphicsPixmapItem *efectoAtaqueHana;
     FotogramasNormalizados animacionAtaqueHana;
     int fotogramaAtaqueHana;
     double tiempoAtaqueHana;
     bool ataqueHanaActivo;
     bool danioHanaAplicado;
-    QPointF puntoImpactoHana;   // donde brotan las manos
+    QPointF puntoImpactoHana;
 
-    // Barra de vida sobre el guardián
     QGraphicsRectItem *fondoBarraGuardian;
     QGraphicsRectItem *barraGuardian;
 
-    // Umbral de la puerta del templo
-    bool umbralLiberado;             // ya se quitó la colisión de la puerta
-    QRectF zonaUmbral;               // pisarla termina el nivel
+    bool umbralLiberado;
+    QRectF zonaUmbral;
     double tiempoAvisoUmbral;
 
-    // Final del nivel
-    QGraphicsRectItem *fundido;      // pertenece al nivel (vector elementos)
+    QGraphicsRectItem *fundido;
     double tiempoFundido;
 
-    // Estado del nivel
     bool guardianDerrotado;
-    bool entradaAnunciada;   // ya se avisó que la entrada está despejada
-    bool finalPendiente;     // diálogo final abierto; al cerrarse empieza el fundido
+    bool entradaAnunciada;
+    bool finalPendiente;
     bool fundiendo;
     bool finalizado;
 };
 
-#endif // NIVEL1_H
+#endif

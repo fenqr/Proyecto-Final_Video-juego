@@ -1,4 +1,5 @@
 #include "nivel1.h"
+#include "gestoraudio.h"
 #include "pilar.h"
 #include "robin.h"
 
@@ -15,70 +16,56 @@
 
 namespace
 {
-// Mapa diseñado en Tiled y registrado en recursos.qrc.
 const QString RUTA_MAPA = ":/nivel1_verificado.tmj";
 
-// Puntos de aparición (capa "Puntos de aparicion").
 const QString APARICION_ROBIN = "spawn_robin";
 const QString APARICION_GUARDIAN = "spawn_guardian";
 
-// Distancias (px, desde los pies de Robin hasta la base visible del objeto)
-constexpr double RADIO_INTERACCION = 60.0;   // E: leer, activar, recoger
+constexpr double RADIO_INTERACCION = 60.0;
 constexpr double RADIO_AVISO_PILAR_LEJANO = 230.0;
-constexpr double ALCANCE_HANA_HANA = 230.0;  // K sobre el pilar lejano
+constexpr double ALCANCE_HANA_HANA = 230.0;
 constexpr double RADIO_PUERTA = 80.0;
 
-// Combate
-constexpr double ALCANCE_ATAQUE = 55.0;        // J
+constexpr double ALCANCE_ATAQUE = 55.0;
 constexpr int DANIO_ATAQUE = 10;
-constexpr double ALCANCE_ATAQUE_HANA = 150.0;  // K sobre el guardián
+constexpr double ALCANCE_ATAQUE_HANA = 150.0;
 constexpr int DANIO_ATAQUE_HANA = 25;
-constexpr double RADIO_IMPACTO_HANA = 40.0;    // el guardián debe seguir aquí al brotar las manos
-constexpr int PENALIZACION_VIDA = 20;          // al fallar la secuencia
+constexpr double RADIO_IMPACTO_HANA = 40.0;
+constexpr int PENALIZACION_VIDA = 20;
 constexpr double PENALIZACION_ENERGIA = 25.0;
-constexpr double BLOQUEO_PILARES = 3.0;        // s sin poder activar pilares tras un error
+constexpr double BLOQUEO_PILARES = 3.0;
 
-// Hana Hana no Mi
 constexpr double COSTE_HANA_HANA = 35.0;
 constexpr double SEGUNDOS_FOTOGRAMA_HANA = 0.10;
-constexpr int TAMANIO_EFECTO_HANA = 72;        // px
-constexpr int ALTO_EFECTO_ATAQUE_HANA = 80;    // px
-constexpr int FOTOGRAMA_IMPACTO_HANA = 3;      // las manos sujetan al guardián
+constexpr int TAMANIO_EFECTO_HANA = 72;
+constexpr int ALTO_EFECTO_ATAQUE_HANA = 80;
+constexpr int FOTOGRAMA_IMPACTO_HANA = 3;
 
-// Puerta
 constexpr double SEGUNDOS_FOTOGRAMA_PUERTA = 0.30;
 
-// Final del nivel: fundido a negro tras el último diálogo.
-constexpr double DURACION_FUNDIDO = 1.5;       // s
+constexpr double DURACION_FUNDIDO = 1.5;
 
-// Umbral de la puerta: franja dentro del hueco, por encima del borde inferior
-// de la colisión de la puerta. Al pisarla (pies de Robin) termina el nivel.
-constexpr double PROFUNDIDAD_UMBRAL = 20.0;    // px desde el borde inferior hacia dentro
-constexpr double ALTO_ZONA_UMBRAL = 16.0;      // px
-constexpr double MARGEN_LATERAL_UMBRAL = 2.0;  // px
-constexpr double RADIO_AVISO_GUARDIAN = 45.0;  // px bajo el umbral
-constexpr double PAUSA_AVISO_GUARDIAN = 3.0;   // s entre avisos
+constexpr double PROFUNDIDAD_UMBRAL = 20.0;
+constexpr double ALTO_ZONA_UMBRAL = 16.0;
+constexpr double MARGEN_LATERAL_UMBRAL = 2.0;
+constexpr double RADIO_AVISO_GUARDIAN = 45.0;
+constexpr double PAUSA_AVISO_GUARDIAN = 3.0;
 
-// Persecución: si el guardián avanza menos de esta fracción de lo esperado,
-// está bloqueado y busca un desvío durante DURACION_DESVIO segundos.
 constexpr double FRACCION_BLOQUEO = 0.3;
 constexpr double DURACION_DESVIO = 0.6;
 
-// Profundidades corregidas por id de Tiled (raíces de los árboles detrás de la
-// terraza de montaña; ver explicación en corregirProfundidades()).
 struct AjusteProfundidad
 {
     int idTiled;
     double profundidad;
 };
 const AjusteProfundidad AJUSTES_PROFUNDIDAD[] = {
-    {13, 248.0},   // árbol izquierdo superior
-    {14, 248.0},   // árbol izquierdo inferior
-    {2, 250.0},    // terraza circular de montaña
-    {6, 251.0}     // escalera lateral de esa terraza
+    {13, 248.0},
+    {14, 248.0},
+    {2, 250.0},
+    {6, 251.0}
 };
 
-// Retratos de Robin (recursos/interfaz/retratos)
 const QString RETRATO_NEUTRAL = ":/recursos/interfaz/retratos/f01_c01.png";
 const QString RETRATO_LUPA = ":/recursos/interfaz/retratos/f01_c02.png";
 const QString RETRATO_SORPRESA = ":/recursos/interfaz/retratos/f01_c03.png";
@@ -99,7 +86,6 @@ QString nombreDificultad(Dificultad dificultad)
     return "Normal";
 }
 
-// Pilares: nombre en Tiled, símbolo, imagen encendida y si exige Hana Hana.
 struct DefinicionPilar
 {
     const char *nombreObjeto;
@@ -167,9 +153,6 @@ Nivel1::Nivel1(QGraphicsScene *escena, Dificultad dificultad)
 
 Nivel1::~Nivel1()
 {
-    // Pilares, guardián y Robin son objetos creados con new: se liberan aquí.
-    // Sus sprites se retiran de la escena en el destructor de Personaje; los
-    // sprites de los pilares pertenecen al mapa y los libera Nivel.
     for (Pilar *&pilar : pilares)
     {
         delete pilar;
@@ -187,8 +170,6 @@ void Nivel1::inicializar()
 {
     escena->setBackgroundBrush(QColor(35, 55, 40));
 
-    // Terreno, estructuras, decoración, objetos interactivos, colisiones y
-    // puntos de aparición salen del mapa de Tiled.
     cargarMapaTiled(RUTA_MAPA);
     corregirProfundidades();
 
@@ -198,8 +179,6 @@ void Nivel1::inicializar()
     prepararEfectos();
     prepararFundido();
 
-    // Si una imagen no carga, el constructor lanza una excepción y no queda
-    // ningún objeto a medio crear.
     robin = new Robin();
     robin->establecerPosicion(obtenerPuntoAparicion(APARICION_ROBIN));
     robin->agregarAEscena(escena);
@@ -210,8 +189,8 @@ void Nivel1::inicializar()
     actualizarHUD(robin->obtenerVida(), robin->obtenerVidaMaxima(),
                   robin->obtenerEnergia(), robin->obtenerEnergiaMaxima());
 
-    // Confirma en pantalla la dificultad que realmente usa el guardián.
     mostrarAviso("Dificultad: " + nombreDificultad(guardian->obtenerDificultad()));
+    GestorAudio::voz(GestorAudio::Voz::Vamos);
 }
 
 void Nivel1::actualizar(double dt, const EstadoTeclado &teclas)
@@ -219,7 +198,6 @@ void Nivel1::actualizar(double dt, const EstadoTeclado &teclas)
     if (robin == nullptr)
         return;
 
-    // Durante un diálogo, el efecto sobre el pilar lejano o el final, Robin no se mueve.
     const bool bloqueado = dialogoAbierto() || hanaActiva || finalPendiente || fundiendo
                            || finalizado;
 
@@ -229,21 +207,17 @@ void Nivel1::actualizar(double dt, const EstadoTeclado &teclas)
     const QPointF posicionAnterior = robin->obtenerPosicion();
 
     robin->establecerIntencionMovimiento(ejeX, ejeY);
-    robin->actualizar(dt);                          // movimiento, combate y animación
+    robin->actualizar(dt);
 
-    // No atraviesa el mapa ni al guardián (vivo o derrotado).
     std::vector<QRectF> obstaculos;
     if (guardian != nullptr)
         obstaculos.push_back(guardian->obtenerCajaPies(guardian->obtenerPosicion()));
     resolverColisiones(robin, posicionAnterior, obstaculos);
-    restringirALimites(robin);                      // no sale de la escena
+    restringirALimites(robin);
 
-    // Con un diálogo abierto el guardián también se detiene.
     if (!dialogoAbierto())
         actualizarGuardian(dt);
 
-    // El bloqueo de los pilares solo corre con el diálogo cerrado, para que
-    // los 3 segundos se noten después de leer la advertencia.
     if (!dialogoAbierto())
         bloqueoPilares = std::max(0.0, bloqueoPilares - dt);
     for (Pilar *pilar : pilares)
@@ -265,7 +239,6 @@ void Nivel1::actualizar(double dt, const EstadoTeclado &teclas)
 
 void Nivel1::procesarAccion(Accion accion)
 {
-    // Con un diálogo abierto, E solo sirve para continuar o cerrar.
     if (dialogoAbierto())
     {
         if (accion == Accion::Interactuar)
@@ -273,8 +246,6 @@ void Nivel1::procesarAccion(Accion accion)
         return;
     }
 
-    // Mientras se reproduce una animación importante o termina el nivel no se
-    // aceptan acciones.
     if (robin == nullptr || hanaActiva || ataqueHanaActivo || puertaAnimando
         || finalPendiente || fundiendo || finalizado || !robin->puedeActuar())
         return;
@@ -299,7 +270,6 @@ Guardian *Nivel1::obtenerGuardian() const
 
 bool Nivel1::nivelCompletado() const
 {
-    // El vestigio arqueológico se descubrirá al final del nivel 2.
     return puzzle.estaResuelto() && puertaAbierta && guardianDerrotado;
 }
 
@@ -318,26 +288,14 @@ HistorialGuardian Nivel1::obtenerHistorialGuardian() const
     return guardian != nullptr ? guardian->obtenerHistorial() : HistorialGuardian();
 }
 
-// ===========================================================================
-// Preparación
-// ===========================================================================
-
 void Nivel1::corregirProfundidades()
 {
-    // Las raíces de los dos árboles de la izquierda invaden en perspectiva la
-    // terraza de montaña. La terraza debe quedar delante de ellas y Robin debe
-    // poder pasar detrás de los troncos y dentro del anillo:
-    //   - dentro del anillo los pies de Robin nunca suben de y = 254;
-    //   - detrás de los troncos nunca bajan de y = 246.
-    // Por eso: árboles 248 < terraza 250 < escalera 251. Se aplica desde el
-    // código para no depender de propiedades guardadas en el mapa.
     for (const AjusteProfundidad &ajuste : AJUSTES_PROFUNDIDAD)
         fijarProfundidadObjeto(ajuste.idTiled, ajuste.profundidad);
 }
 
 void Nivel1::crearTablillas()
 {
-    // Las inscripciones describen los símbolos sin mostrarlos.
     const Tablilla definiciones[] = {
         {"tablilla_montana",
          "«Sobre ellas levantamos nuestro hogar, entre la tierra y el cielo».", {}},
@@ -371,9 +329,6 @@ void Nivel1::crearPilares()
         if (objeto == nullptr)
             throw faltaObjeto(definicion.nombreObjeto);
 
-        // La imagen encendida ocupa exactamente el mismo lugar y volteo que la apagada.
-        // El pilar encendido está dibujado más arriba dentro de su PNG: se alinea
-        // por la base de su contorno para que no "suba" al activarse.
         const QPixmap encendido = prepararImagenParaObjeto(definicion.imagenEncendido, *objeto, true);
 
         pilares[i] = new Pilar(definicion.simbolo, objeto->sprite,
@@ -388,7 +343,6 @@ void Nivel1::prepararPuerta()
     if (puerta == nullptr)
         throw faltaObjeto("puerta_templo");
 
-    // Cuatro fotogramas: de cerrada (c01) a abierta (c04).
     for (int columna = 1; columna <= 4; ++columna)
     {
         const QString ruta = QString(":/recursos/nivel1/objetos/puerta/f01_c%1.png")
@@ -399,8 +353,6 @@ void Nivel1::prepararPuerta()
 
 void Nivel1::prepararEfectos()
 {
-    // Brazo que surge entre pétalos (activar el pilar lejano). Todos los
-    // fotogramas comparten lienzo y escala: no cambian de tamaño ni se mueven.
     std::vector<QString> rutas;
     for (int fila = 1; fila <= 2; ++fila)
         for (int columna = 1; columna <= 3; ++columna)
@@ -410,12 +362,11 @@ void Nivel1::prepararEfectos()
     animacionHana = normalizarFotogramas(rutas, TAMANIO_EFECTO_HANA, false, -1);
 
     efectoHana = new QGraphicsPixmapItem();
-    efectoHana->setOffset(-animacionHana.anclaCentro);   // se coloca por su centro
+    efectoHana->setOffset(-animacionHana.anclaCentro);
     efectoHana->setZValue(Profundidad::PRIMER_PLANO - 1);
     efectoHana->setVisible(false);
     agregarElemento(efectoHana);
 
-    // Manos que brotan del suelo y sujetan al guardián (ataque especial).
     rutas.clear();
     for (int columna = 1; columna <= 6; ++columna)
         rutas.push_back(QString(":/recursos/nivel1/efectos/hana_ataque/f01_c%1.png")
@@ -423,7 +374,7 @@ void Nivel1::prepararEfectos()
     animacionAtaqueHana = normalizarFotogramas(rutas, ALTO_EFECTO_ATAQUE_HANA, false, -1);
 
     efectoAtaqueHana = new QGraphicsPixmapItem();
-    efectoAtaqueHana->setOffset(-animacionAtaqueHana.anclaBase);   // la base toca el suelo
+    efectoAtaqueHana->setOffset(-animacionAtaqueHana.anclaBase);
     efectoAtaqueHana->setZValue(Profundidad::PRIMER_PLANO - 1);
     efectoAtaqueHana->setVisible(false);
     agregarElemento(efectoAtaqueHana);
@@ -431,8 +382,6 @@ void Nivel1::prepararEfectos()
 
 void Nivel1::prepararFundido()
 {
-    // Rectángulo negro sobre toda la escena (incluida la interfaz); empieza
-    // transparente y se oscurece al terminar el nivel.
     fundido = new QGraphicsRectItem(limites);
     fundido->setBrush(QColor(0, 0, 0));
     fundido->setPen(Qt::NoPen);
@@ -448,7 +397,6 @@ void Nivel1::crearGuardian()
     guardian->establecerPuntoInicial(obtenerPuntoAparicion(APARICION_GUARDIAN));
     guardian->agregarAEscena(escena);
 
-    // Barra de vida sobre su cabeza.
     fondoBarraGuardian = new QGraphicsRectItem(0, 0, 50, 6);
     fondoBarraGuardian->setBrush(QColor(20, 20, 20, 200));
     fondoBarraGuardian->setPen(Qt::NoPen);
@@ -462,26 +410,21 @@ void Nivel1::crearGuardian()
     agregarElemento(barraGuardian);
 }
 
-// ===========================================================================
-// Interacciones
-// ===========================================================================
-
 void Nivel1::interactuar()
 {
     const QPointF pies = robin->obtenerPosicion();
 
-    // 1. Tablillas cercanas: se leen.
     for (const Tablilla &tablilla : tablillas)
     {
         if (QLineF(pies, tablilla.punto).length() <= RADIO_INTERACCION)
         {
             hablarRobin(RETRATO_LUPA, {"La inscripción de la tablilla dice:\n"
                                        + tablilla.inscripcion});
+            GestorAudio::voz(GestorAudio::Voz::YaVeo);
             return;
         }
     }
 
-    // 2. Pilares al alcance de la mano.
     for (Pilar *pilar : pilares)
     {
         if (!pilar->requiereHanaHana() && pilar->distanciaA(pies) <= RADIO_INTERACCION)
@@ -497,7 +440,6 @@ void Nivel1::interactuar()
         }
     }
 
-    // 3. Pilar lejano: con E no se alcanza.
     for (Pilar *pilar : pilares)
     {
         if (pilar->requiereHanaHana() && pilar->distanciaA(pies) <= RADIO_AVISO_PILAR_LEJANO)
@@ -509,8 +451,6 @@ void Nivel1::interactuar()
         }
     }
 
-    // 4. Entrada del templo: cerrada da una pista; abierta y con el guardián
-    //    derrotado termina el nivel; si falta algo, Robin lo indica.
     if (QLineF(pies, puerta->baseVisible).length() <= RADIO_PUERTA)
     {
         if (!puertaAbierta)
@@ -523,19 +463,17 @@ void Nivel1::interactuar()
         {
             hablarRobin(RETRATO_PENSATIVA, describirPendientes());
         }
-        // Con todo cumplido no hace falta E: basta con entrar caminando.
     }
 }
 
 void Nivel1::atacar()
 {
     if (!robin->iniciarAtaque())
-        return;   // aún en enfriamiento
+        return;
 
     if (guardian == nullptr || guardian->estaDerrotado())
         return;
 
-    // Alcanza si el guardián está cerca y delante de Robin.
     const QPointF diferencia = guardian->obtenerPosicion() - robin->obtenerPosicion();
     const double distancia = qSqrt(diferencia.x() * diferencia.x()
                                    + diferencia.y() * diferencia.y());
@@ -552,7 +490,6 @@ void Nivel1::usarHanaHana()
 {
     const QPointF pies = robin->obtenerPosicion();
 
-    // Objetivos válidos: el pilar lejano (si aún no está activado) y el guardián.
     Pilar *pilarObjetivo = nullptr;
     double distanciaPilar = 1e9;
     for (Pilar *pilar : pilares)
@@ -572,14 +509,12 @@ void Nivel1::usarHanaHana()
     const bool guardianObjetivo = distanciaGuardian <= ALCANCE_ATAQUE_HANA
                                   && distanciaGuardian < distanciaPilar;
 
-    // Pilar bloqueado tras un error: aviso y no se gasta energía.
     if (!guardianObjetivo && pilarObjetivo != nullptr && bloqueoPilares > 0.0)
     {
         mostrarAviso(QString("Los pilares no responden: %1 s").arg(bloqueoPilares, 0, 'f', 1));
         return;
     }
 
-    // Sin objetivo, en enfriamiento o sin energía: aviso breve y no se gasta nada.
     if (pilarObjetivo == nullptr && !guardianObjetivo)
     {
         mostrarAviso("Hana Hana: no hay ningún objetivo al alcance");
@@ -603,12 +538,11 @@ void Nivel1::usarHanaHana()
 
     if (guardianObjetivo)
     {
-        // Las manos brotan donde estaba el guardián; el daño se decide en el
-        // fotograma de impacto según si sigue allí.
         puntoImpactoHana = guardian->obtenerPosicion();
         efectoAtaqueHana->setPixmap(animacionAtaqueHana.fotogramas.front());
         efectoAtaqueHana->setPos(puntoImpactoHana);
         efectoAtaqueHana->setVisible(true);
+        GestorAudio::efecto(GestorAudio::Efecto::AtaqueEspecial);
         fotogramaAtaqueHana = 0;
         tiempoAtaqueHana = 0.0;
         danioHanaAplicado = false;
@@ -616,11 +550,11 @@ void Nivel1::usarHanaHana()
         return;
     }
 
-    // Pilar lejano: un brazo aparece sobre su cuerpo y lo activa al terminar.
     const QPointF base = pilarObjetivo->obtenerPuntoInteraccion();
     efectoHana->setPixmap(animacionHana.fotogramas.front());
     efectoHana->setPos(base.x(), base.y() - 60.0);
     efectoHana->setVisible(true);
+    GestorAudio::efecto(GestorAudio::Efecto::HanaHana);
 
     pilarObjetivoHana = pilarObjetivo;
     fotogramaHana = 0;
@@ -635,6 +569,8 @@ void Nivel1::activarPilar(Pilar *pilar)
     case ResultadoPuzzle::Correcto:
         pilar->activar();
         hablarRobin(RETRATO_PENSATIVA, {"El símbolo del pilar se ilumina."});
+        GestorAudio::efecto(GestorAudio::Efecto::Pilar);
+        GestorAudio::voz(GestorAudio::Voz::Oh);
         break;
 
     case ResultadoPuzzle::Completado:
@@ -643,19 +579,21 @@ void Nivel1::activarPilar(Pilar *pilar)
         hablarRobin(RETRATO_ALEGRE,
                     {"¡Los tres pilares brillan a la vez!",
                      "Se escucha piedra moviéndose... La puerta del templo se está abriendo."});
+        GestorAudio::efecto(GestorAudio::Efecto::Pilar);
+        GestorAudio::voz(GestorAudio::Voz::Logro);
         break;
 
     case ResultadoPuzzle::Incorrecto:
-        // Se aplica una sola vez por error (cada pulsación es una acción y
-        // después los pilares quedan bloqueados). El puzzle ya se reinició.
+
         for (Pilar *cada : pilares)
         {
             cada->desactivar();
             cada->iniciarDestello();
         }
         bloqueoPilares = BLOQUEO_PILARES;
+        GestorAudio::efecto(GestorAudio::Efecto::ErrorAcertijo);
         robin->reducirEnergia(PENALIZACION_ENERGIA);
-        // Si la vida llega a 0 se usa el sistema de derrota y reinicio existente.
+
         robin->recibirGolpe(PENALIZACION_VIDA, true);
         hablarRobin(RETRATO_PREOCUPADA,
                     {"No debería activar estos mecanismos sin comprender las inscripciones. "
@@ -689,17 +627,12 @@ std::vector<QString> Nivel1::describirPendientes() const
 
 void Nivel1::comprobarFinNivel()
 {
-    // Cuando ya no falta nada, se indica dónde terminar el nivel.
     if (!entradaAnunciada && nivelCompletado())
     {
         entradaAnunciada = true;
         mostrarAviso("La entrada del templo está despejada");
     }
 }
-
-// ===========================================================================
-// Combate
-// ===========================================================================
 
 void Nivel1::actualizarGuardian(double dt)
 {
@@ -708,17 +641,14 @@ void Nivel1::actualizarGuardian(double dt)
 
     const QPointF anterior = guardian->obtenerPosicion();
 
-    // Ciclo del agente: percibir -> razonar -> actuar (dentro de actualizar).
     guardian->percibir(robin->obtenerPosicion(), robin->estaVivo() && !robin->esInvulnerable());
     guardian->razonar();
     guardian->actualizar(dt);
 
-    // El guardián tampoco atraviesa a Robin.
     const std::vector<QRectF> obstaculos = {robin->obtenerCajaPies(robin->obtenerPosicion())};
     resolverColisiones(guardian, anterior, obstaculos);
     restringirALimites(guardian);
 
-    // Si un obstáculo lo frenó mientras perseguía o regresaba, busca un rodeo.
     const EstadoGuardian estado = guardian->obtenerEstado();
     if ((estado == EstadoGuardian::Perseguir || estado == EstadoGuardian::Regresar)
         && !guardian->estaDesviandose())
@@ -731,7 +661,6 @@ void Nivel1::actualizarGuardian(double dt)
             buscarDesvioGuardian();
     }
 
-    // El golpe solo daña si Robin sigue a su alcance en el momento del impacto.
     if (guardian->golpeEnEsteMomento() && robin->estaVivo()
         && QLineF(guardian->obtenerPosicion(), robin->obtenerPosicion()).length()
                <= guardian->obtenerRangoAtaque() + 12.0)
@@ -749,15 +678,13 @@ void Nivel1::actualizarGuardian(double dt)
         hablarRobin(RETRATO_SORPRESA,
                     {"El guardián se derrumbó... pero sus piedras todavía vibran.",
                      "Tengo la sensación de que recordará cómo luché."});
+        GestorAudio::voz(GestorAudio::Voz::Sorpresa);
         comprobarFinNivel();
     }
 }
 
 void Nivel1::buscarDesvioGuardian()
 {
-    // Prueba direcciones giradas respecto a la que quería seguir y elige la
-    // primera que no choca con el mapa ni con Robin. Así rodea obstáculos
-    // sencillos (troncos, rocas, bordes) sin quedarse atascado.
     const QPointF velocidad = guardian->obtenerVelocidad();
     const double angulo = qAtan2(velocidad.y(), velocidad.x());
     const QPointF posicion = guardian->obtenerPosicion();
@@ -803,8 +730,6 @@ void Nivel1::comprobarDerrotaRobin()
     if (!robin->animacionDerrotaTerminada())
         return;
 
-    // Robin reaparece en la entrada; el guardián vuelve a su puesto con vida
-    // completa pero conserva lo aprendido. El progreso del acertijo se mantiene.
     robin->reaparecer(obtenerPuntoAparicion(APARICION_ROBIN));
     if (guardian != nullptr && !guardian->estaDerrotado())
         guardian->restablecer();
@@ -814,12 +739,9 @@ void Nivel1::comprobarDerrotaRobin()
                  "Esta vez observaré mejor los movimientos del guardián."});
 }
 
-// ===========================================================================
-// Animaciones
-// ===========================================================================
-
 void Nivel1::iniciarAperturaPuerta()
 {
+    GestorAudio::efecto(GestorAudio::Efecto::Puerta);
     puertaAnimando = true;
     fotogramaPuerta = 0;
     tiempoPuerta = 0.0;
@@ -843,8 +765,6 @@ void Nivel1::actualizarPuerta(double dt)
         return;
     }
 
-    // Último fotograma mostrado: la puerta queda abierta. Su colisión se
-    // conserva mientras el guardián siga en pie (ver comprobarUmbral()).
     puertaAnimando = false;
     puertaAbierta = true;
     comprobarFinNivel();
@@ -863,7 +783,6 @@ void Nivel1::actualizarEfectoHana(double dt)
 
         if (fotogramaHana >= int(animacionHana.fotogramas.size()))
         {
-            // Fin del efecto: el brazo alcanzó el pilar.
             efectoHana->setVisible(false);
             hanaActiva = false;
             Pilar *objetivo = pilarObjetivoHana;
@@ -894,7 +813,6 @@ void Nivel1::actualizarAtaqueHana(double dt)
         }
         efectoAtaqueHana->setPixmap(animacionAtaqueHana.fotogramas[fotogramaAtaqueHana]);
 
-        // Las manos se cierran: solo dañan si el guardián sigue en la zona.
         if (fotogramaAtaqueHana == FOTOGRAMA_IMPACTO_HANA && !danioHanaAplicado)
         {
             danioHanaAplicado = true;
@@ -903,7 +821,6 @@ void Nivel1::actualizarAtaqueHana(double dt)
                 const double distancia = QLineF(guardian->obtenerPosicion(), puntoImpactoHana).length();
                 if (distancia <= RADIO_IMPACTO_HANA)
                 {
-                    // Dentro de la zona el agente aún puede intentar esquivar.
                     if (!guardian->recibirAtaque(TipoAtaque::Especial, DANIO_ATAQUE_HANA))
                         mostrarAviso("¡El guardián esquivó las manos!");
                 }
@@ -924,8 +841,6 @@ void Nivel1::comprobarUmbral(double dt)
     const QPointF pies = robin->obtenerPosicion();
     tiempoAvisoUmbral = std::max(0.0, tiempoAvisoUmbral - dt);
 
-    // 1. Puerta abierta pero guardián en pie: la colisión sigue cerrando el
-    //    paso. Si Robin se acerca, se le recuerda por qué.
     if (!guardianDerrotado)
     {
         if (tiempoAvisoUmbral <= 0.0
@@ -937,43 +852,34 @@ void Nivel1::comprobarUmbral(double dt)
         return;
     }
 
-    // 2. Puerta abierta y guardián derrotado: se libera el paso una sola vez.
-    //    Solo se quita la colisión que cabe dentro de la puerta; las paredes y
-    //    escaleras del templo se conservan. La puerta pasa detrás de Robin para
-    //    que se la vea entrar en el hueco.
     if (!umbralLiberado)
     {
         umbralLiberado = true;
         QRectF hueco = eliminarColisionesDentroDe(puerta->rectangulo.adjusted(-2.0, -2.0, 2.0, 2.0));
-        if (hueco.isEmpty())   // mapa sin colisión de puerta: se usa la base visible
+        if (hueco.isEmpty())
             hueco = QRectF(puerta->rectangulo.left(), puerta->rectangulo.top(),
                            puerta->rectangulo.width(), puerta->baseVisible.y() - puerta->rectangulo.top());
 
-        // Franja que cubre todo el ancho del hueco: Robin no puede rodearla.
         zonaUmbral = QRectF(hueco.left() + MARGEN_LATERAL_UMBRAL,
                             hueco.bottom() - PROFUNDIDAD_UMBRAL,
                             hueco.width() - 2.0 * MARGEN_LATERAL_UMBRAL,
                             ALTO_ZONA_UMBRAL);
-        // Justo por encima de la franja: Robin (z = y de sus pies) se dibuja
-        // delante del hueco oscuro al pisar el umbral, sin quedar delante de
-        // nada más (la vegetación superior sigue cubriéndolo).
+
         puerta->sprite->setZValue(zonaUmbral.top() - 1.0);
     }
 
-    // 3. Los pies de Robin entran en la franja: comienza el final. Se detiene
-    //    allí mismo (no avanza más ni se teletransporta).
     if (zonaUmbral.contains(pies))
     {
         robin->detener();
         hablarRobin(RETRATO_PENSATIVA,
                     {"Estas inscripciones… Hay algo más bajo estas ruinas. Debo continuar."});
-        finalPendiente = true;   // al cerrar el diálogo empieza el fundido
+        GestorAudio::voz(GestorAudio::Voz::Oh);
+        finalPendiente = true;
     }
 }
 
 void Nivel1::actualizarFinal(double dt)
 {
-    // 1. Al cerrarse el último diálogo empieza el fundido.
     if (finalPendiente && !dialogoAbierto())
     {
         finalPendiente = false;
@@ -982,8 +888,6 @@ void Nivel1::actualizarFinal(double dt)
         fundido->setVisible(true);
     }
 
-    // 2. La pantalla se oscurece; al terminar, el nivel queda finalizado y
-    //    Juego emite la señal nivelFinalizado(1).
     if (fundiendo)
     {
         tiempoFundido += dt;

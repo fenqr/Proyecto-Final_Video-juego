@@ -7,11 +7,11 @@
 
 namespace
 {
-constexpr double VELOCIDAD_MINIMA_REBOTE = 90.0;   // px/s: por debajo ya no rebota
+constexpr double VELOCIDAD_MINIMA_REBOTE = 90.0;
 constexpr int REBOTES_MAXIMOS = 4;
-constexpr double ROZAMIENTO_SUELO = 0.75;           // conserva parte de la velocidad horizontal
-constexpr double ESCALA_COLISION = 0.8;             // caja algo menor que el dibujo
-constexpr double PROFUNDIDAD_ROCA = 8000.0;         // delante del escenario, detrás del primer plano
+constexpr double ROZAMIENTO_SUELO = 0.75;
+constexpr double ESCALA_COLISION = 0.8;
+constexpr double PROFUNDIDAD_ROCA = 8000.0;
 }
 
 Roca::Roca(QGraphicsScene *escena, const QPixmap &imagen, const AnimacionEfecto *efecto,
@@ -30,7 +30,6 @@ Roca::Roca(QGraphicsScene *escena, const QPixmap &imagen, const AnimacionEfecto 
       fotogramaEfecto(0),
       tiempoEfecto(0.0)
 {
-    // El sprite gira alrededor de su centro.
     sprite->setOffset(-imagen.width() / 2.0, -imagen.height() / 2.0);
     sprite->setZValue(PROFUNDIDAD_ROCA);
     if (escena != nullptr)
@@ -63,8 +62,6 @@ void Roca::avanzar(double dt)
 
 bool Roca::rebotarEnSuelo(double ySuelo)
 {
-    // Se apoya sobre la superficie y rebota con menos energía:
-    //     vy' = -e · vy
     posicion.setY(ySuelo - radio * ESCALA_COLISION);
     velocidad.setY(-RESTITUCION * velocidad.y());
     velocidad.setX(velocidad.x() * ROZAMIENTO_SUELO);
@@ -96,7 +93,6 @@ void Roca::romper()
         return;
     }
 
-    // El efecto se dibuja sin giro, apoyado en el punto del impacto.
     sprite->setRotation(0.0);
     sprite->setPixmap(efecto->fotogramas.front());
     sprite->setOffset(efecto->desplazamientos.front());

@@ -15,18 +15,6 @@ class QPainter;
 class QPaintEvent;
 class QTimer;
 
-// Cinemática final: cinco ilustraciones con movimientos de cámara lentos,
-// fundidos, diálogo con efecto máquina de escribir y pantalla de "FIN".
-//
-// Es un widget independiente (no depende de los niveles ni de Juego): se
-// coloca encima de la vista del juego, se dibuja con QPainter en una
-// resolución lógica de 960 x 640 y escala ese lienzo a la ventana sin
-// deformarlo. Puede reproducirse varias veces (iniciar() reinicia todo).
-//
-// Controles: Espacio completa el texto y, si ya está completo, pasa a la
-// siguiente escena. Escape omite las escenas y va a la pantalla de FIN
-// (un segundo Escape termina). Las escenas avanzan solas tras dar tiempo
-// para leer.
 class CinematicaFinal : public QWidget
 {
     Q_OBJECT
@@ -34,16 +22,15 @@ class CinematicaFinal : public QWidget
 public:
     explicit CinematicaFinal(QWidget *parent = nullptr);
 
-    void iniciar();          // empieza desde la primera escena
-    void detener();          // se detiene sin emitir finalizada()
+    void iniciar();
+    void detener();
     bool estaActiva() const;
 
 signals:
-    // Música ambiental: quien gestione el audio puede conectarse aquí
-    // (por ejemplo, un QMediaPlayer) sin que esta clase dependa de él.
+
     void iniciada();
-    void escenaCambiada(int indiceEscena);   // 0..4
-    void finalizada();                       // después de la pantalla de FIN
+    void escenaCambiada(int indiceEscena);
+    void finalizada();
 
 protected:
     void paintEvent(QPaintEvent *evento) override;
@@ -57,13 +44,13 @@ private:
     {
         QString ruta;
         QString texto;
-        double duracion;          // s orientativos de la escena
-        QPointF focoInicial;      // centro de la cámara (0..1 de la imagen)
+        double duracion;
+        QPointF focoInicial;
         QPointF focoFinal;
-        double zoomInicial;       // 1 = la imagen llena la pantalla
+        double zoomInicial;
         double zoomFinal;
-        QPixmap imagen;           // ya reducida a un tamaño manejable
-        std::vector<QString> lineas;   // texto partido para el cuadro de diálogo
+        QPixmap imagen;
+        std::vector<QString> lineas;
         int totalCaracteres = 0;
     };
 
@@ -77,7 +64,7 @@ private:
     void cargarRecursos();
     void prepararLineas(Escena &escena) const;
     void comenzarEscena(int indice);
-    void pedirAvance();            // fundido de salida y luego la siguiente escena
+    void pedirAvance();
     void irAPantallaFinal();
     void terminar();
 
@@ -88,23 +75,23 @@ private:
 
     std::vector<Escena> escenas;
     bool recursosCargados;
-    QPixmap vineta;               // oscurece los bordes (ambiente de misterio)
+    QPixmap vineta;
 
-    QTimer *temporizador;         // hijo del widget: Qt lo libera
+    QTimer *temporizador;
     QElapsedTimer reloj;
 
     Fase fase;
     int indiceEscena;
-    double tiempoEscena;          // s desde que empezó la escena
+    double tiempoEscena;
     double caracteresVisibles;
-    double tiempoTextoCompleto;   // s desde que el texto terminó de aparecer (< 0: aún no)
-    bool saliendo;                // fundido de salida en curso
+    double tiempoTextoCompleto;
+    bool saliendo;
     double tiempoSalida;
-    double tiempoFinal;           // s en la pantalla de FIN
+    double tiempoFinal;
 
     QFont fuenteTexto;
     QFont fuenteNombre;
     QFont fuenteAyuda;
 };
 
-#endif // CINEMATICAFINAL_H
+#endif

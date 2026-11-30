@@ -7,7 +7,7 @@
 
 namespace
 {
-constexpr double DURACION_DESTELLO = 0.6;   // s
+constexpr double DURACION_DESTELLO = 0.6;
 }
 
 Pilar::Pilar(Simbolo simbolo, QGraphicsPixmapItem *sprite,
@@ -23,14 +23,13 @@ Pilar::Pilar(Simbolo simbolo, QGraphicsPixmapItem *sprite,
       destello(nullptr),
       tiempoDestello(0.0)
 {
-    // El efecto colorea el sprite de rojo; empieza desactivado.
     if (sprite != nullptr)
     {
         destello = new QGraphicsColorizeEffect();
         destello->setColor(QColor(255, 40, 40));
         destello->setStrength(0.0);
         destello->setEnabled(false);
-        sprite->setGraphicsEffect(destello);   // el sprite se queda con el efecto
+        sprite->setGraphicsEffect(destello);
     }
 }
 
@@ -57,7 +56,6 @@ void Pilar::actualizar(double dt)
         return;
     }
 
-    // Se desvanece de rojo intenso a normal.
     destello->setStrength(0.9 * tiempoDestello / DURACION_DESTELLO);
 }
 

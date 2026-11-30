@@ -10,12 +10,8 @@
 
 namespace
 {
-// Píxeles con alfa menor o igual a este valor se consideran transparentes.
-// Evita que restos casi invisibles del borrado de fondos agranden el recorte.
 constexpr int UMBRAL_ALFA = 24;
 
-// Caja de colisión de los pies: suficientemente pequeña para pasar por
-// aberturas estrechas, suficientemente grande para no atravesar paredes.
 constexpr double ANCHO_PIES = 20.0;
 constexpr double ALTO_PIES = 10.0;
 }
@@ -38,8 +34,6 @@ Personaje::Personaje(int vidaMaxima, double rapidez)
 
 Personaje::~Personaje()
 {
-    // Si el sprite sigue en una escena, se retira primero para que la escena
-    // no intente liberarlo de nuevo (evita doble delete).
     retirarDeEscena();
     delete sprite;
     sprite = nullptr;
@@ -81,7 +75,6 @@ void Personaje::agregarAEscena(QGraphicsScene *escena)
 
 void Personaje::retirarDeEscena()
 {
-    // removeItem() devuelve la responsabilidad de liberar el ítem a Personaje.
     if (sprite != nullptr && sprite->scene() != nullptr)
         sprite->scene()->removeItem(sprite);
 }
@@ -135,8 +128,6 @@ QGraphicsPixmapItem *Personaje::obtenerSprite() const
 
 QRectF Personaje::obtenerCajaPies(const QPointF &posicionPrueba) const
 {
-    // La posición es el punto de apoyo: la caja queda centrada en x y
-    // termina justo en la línea de los pies.
     return QRectF(posicionPrueba.x() - tamanioPies.width() / 2.0,
                   posicionPrueba.y() - tamanioPies.height(),
                   tamanioPies.width(),
@@ -147,10 +138,6 @@ void Personaje::establecerTamanio(const QSizeF &nuevoTamanio)
 {
     tamanio = nuevoTamanio;
 }
-
-// ---------------------------------------------------------------------------
-// Carga y preparación de animaciones
-// ---------------------------------------------------------------------------
 
 std::vector<QString> Personaje::rutasDeFila(const QString &carpeta, int fila,
                                             int primeraColumna, int ultimaColumna)
@@ -189,7 +176,7 @@ QRect Personaje::calcularAreaVisible(const QImage &imagen, int umbralAlfa)
     }
 
     if (maxX < 0)
-        return QRect();   // imagen completamente transparente
+        return QRect();
 
     return QRect(QPoint(minX, minY), QPoint(maxX, maxY));
 }
@@ -222,12 +209,11 @@ Animacion Personaje::cargarAnimacion(const std::vector<QString> &rutas,
                                      double segundosPorFotograma,
                                      Qt::TransformationMode modo)
 {
-    // 1. Leer cada imagen una sola vez y medir su zona visible.
     std::vector<QImage> imagenes;
     std::vector<QRect> areas;
     leerFotogramas(rutas, imagenes, areas);
 
-    QRect zonaComun;          // zona visible común de toda la animación
+    QRect zonaComun;
     int alturaMaxima = 0;
     for (const QRect &area : areas)
     {
@@ -235,12 +221,8 @@ Animacion Personaje::cargarAnimacion(const std::vector<QString> &rutas,
         zonaComun = zonaComun.united(area);
     }
 
-    // 2. Un único factor para toda la animación: no deforma y conserva
-    //    las diferencias reales de postura entre fotogramas.
     const double factor = alturaVisible / alturaMaxima;
 
-    // Eje horizontal de apoyo común: centro de la zona visible de toda la fila.
-    // Así el personaje no "tiembla" de lado al cambiar de fotograma.
     const double centroX = zonaComun.left() + zonaComun.width() / 2.0;
 
     return construirAnimacion(imagenes, areas,
@@ -292,20 +274,15 @@ Animacion Personaje::construirAnimacion(const std::vector<QImage> &imagenes,
         const int ancho = std::max(1, qRound(area.width() * factor));
         const int alto = std::max(1, qRound(area.height() * factor));
 
-        // Recorte en memoria y escalado proporcional.
         const QImage recortada = imagenes[i].copy(area);
         const QImage escalada = recortada.scaled(ancho, alto, Qt::IgnoreAspectRatio, modo);
 
-        // Desplazamiento: el centro de apoyo queda en x = 0 y la base visible
-        // (los pies) en y = 0.
         const double desplazamientoX = qRound(-(centrosX[i] - area.left()) * factor);
         const double desplazamientoY = -alto;
 
         animacion.fotogramas.push_back(QPixmap::fromImage(escalada));
         animacion.desplazamientos.push_back(QPointF(desplazamientoX, desplazamientoY));
 
-        // Extensión máxima a cada lado del punto de apoyo (sirve también
-        // cuando el sprite se refleja).
         const double izquierda = -desplazamientoX;
         const double derecha = ancho + desplazamientoX;
         mitadAnchoMaxima = std::max(mitadAnchoMaxima, std::max(izquierda, derecha));
@@ -316,10 +293,6 @@ Animacion Personaje::construirAnimacion(const std::vector<QImage> &imagenes,
     return animacion;
 }
 
-// ---------------------------------------------------------------------------
-// Reproducción de animaciones
-// ---------------------------------------------------------------------------
-
 void Personaje::reproducirAnimacion(const Animacion *animacion, bool reflejar)
 {
     if (animacion == nullptr || animacion->estaVacia())
@@ -327,7 +300,6 @@ void Personaje::reproducirAnimacion(const Animacion *animacion, bool reflejar)
 
     if (animacion != animacionActual)
     {
-        // Transición: la nueva animación empieza desde su primer fotograma.
         animacionActual = animacion;
         indiceFotograma = 0;
         tiempoEnFotograma = 0.0;
@@ -336,7 +308,6 @@ void Personaje::reproducirAnimacion(const Animacion *animacion, bool reflejar)
     }
     else if (reflejar != reflejado)
     {
-        // Misma animación en sentido contrario: continúa el ciclo.
         reflejado = reflejar;
         mostrarFotogramaActual();
     }
@@ -370,7 +341,6 @@ void Personaje::mostrarFotogramaActual()
     sprite->setOffset(animacionActual->desplazamientos[indiceFotograma]);
     sprite->setTransformationMode(animacionActual->modo);
 
-    // El reflejo se hace alrededor del punto de apoyo (origen del ítem).
     sprite->setTransform(QTransform::fromScale(reflejado ? -1.0 : 1.0, 1.0));
 }
 
@@ -379,10 +349,7 @@ void Personaje::sincronizarSprite()
     if (sprite == nullptr)
         return;
 
-    // La posición lógica conserva decimales; el dibujo se ajusta a píxeles
-    // enteros para que el pixel art no se vea borroso.
     sprite->setPos(qRound(posicion.x()), qRound(posicion.y()));
 
-    // Vista cenital: quien está más abajo se dibuja por delante.
     sprite->setZValue(posicion.y());
 }

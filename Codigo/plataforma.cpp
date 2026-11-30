@@ -23,7 +23,6 @@ Plataforma::Plataforma(QGraphicsPixmapItem *sprite, const QPointF &esquina,
 
 void Plataforma::actualizar(double dt)
 {
-    // El tiempo se reinicia cada ciclo (T = 1/f) para que no pierda precisión.
     tiempo = std::fmod(tiempo + dt, 1.0 / frecuencia);
 
     desplazamientoAnterior = desplazamientoActual;
@@ -42,9 +41,6 @@ void Plataforma::sincronizarSprite()
     if (sprite == nullptr)
         return;
 
-    // La posición lógica conserva decimales; el dibujo usa píxeles enteros.
-    // La superficie se mide en píxeles enteros de la imagen, así que Robin
-    // (también redondeado) queda exactamente sobre la losa.
     const QPointF posicion = esquina + desplazamientoActual;
     sprite->setPos(qRound(posicion.x()), qRound(posicion.y()));
 }

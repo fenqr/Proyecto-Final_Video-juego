@@ -8,7 +8,6 @@
 class QGraphicsPixmapItem;
 class QGraphicsColorizeEffect;
 
-// Símbolos de los pilares del nivel 1.
 enum class Simbolo
 {
     Montana,
@@ -16,8 +15,6 @@ enum class Simbolo
     Sol
 };
 
-// Pilar interactivo del acertijo. El sprite lo crea el mapa de Tiled; el pilar
-// solo cambia su imagen entre el estado apagado y el encendido.
 class Pilar
 {
 public:
@@ -28,26 +25,25 @@ public:
     void activar();
     void desactivar();
 
-    // Destello rojo breve (retroalimentación de error) hecho con un efecto de Qt.
     void iniciarDestello();
     void actualizar(double dt);
 
     bool estaActivo() const;
-    bool requiereHanaHana() const;   // fuera del alcance físico de Robin
+    bool requiereHanaHana() const;
     Simbolo obtenerSimbolo() const;
     QPointF obtenerPuntoInteraccion() const;
     double distanciaA(const QPointF &punto) const;
 
 private:
     Simbolo simbolo;
-    QGraphicsPixmapItem *sprite;   // no es propiedad del pilar: lo libera el nivel
+    QGraphicsPixmapItem *sprite;
     QPixmap imagenApagado;
     QPixmap imagenEncendido;
-    QPointF puntoInteraccion;      // base visible del pilar
+    QPointF puntoInteraccion;
     bool activo;
     bool necesitaHanaHana;
-    QGraphicsColorizeEffect *destello;   // pertenece al sprite (Qt lo libera con él)
-    double tiempoDestello;               // segundos restantes del destello
+    QGraphicsColorizeEffect *destello;
+    double tiempoDestello;
 };
 
-#endif // PILAR_H
+#endif

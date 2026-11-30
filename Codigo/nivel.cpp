@@ -27,23 +27,17 @@
 
 namespace
 {
-// Píxeles con alfa menor o igual a este valor se consideran transparentes.
 constexpr int UMBRAL_ALFA = 24;
 
-// Banderas de volteo que Tiled guarda en los bits altos de cada gid.
 constexpr unsigned int VOLTEO_HORIZONTAL = 0x80000000u;
 constexpr unsigned int VOLTEO_VERTICAL = 0x40000000u;
 constexpr unsigned int VOLTEO_DIAGONAL = 0x20000000u;
 constexpr unsigned int MASCARA_GID = 0x1FFFFFFFu;
 
-// Grosor con el que una polilínea de Tiled se convierte en pared.
 constexpr double GROSOR_POLILINEA = 6.0;
 
-// Rectángulos más pequeños que esto se ignoran (clics accidentales en Tiled).
 constexpr double TAMANIO_MINIMO_COLISION = 2.0;
 
-// Nombres de imágenes que representan superficies que se pisan.
-// Se dibujan siempre debajo de los personajes.
 const char *const SUPERFICIES_TRANSITABLES[] = {
     "terraza_circular",
     "plataforma_circular_piedra",
@@ -85,8 +79,6 @@ Nivel::Nivel(QGraphicsScene *escena)
 
 Nivel::~Nivel()
 {
-    // Cada elemento se retira de la escena antes de liberarlo, así la escena
-    // no conserva punteros inválidos ni los borra por segunda vez.
     for (QGraphicsItem *elemento : elementos)
     {
         if (elemento->scene() != nullptr)
@@ -115,7 +107,6 @@ void Nivel::agregarElementoInterfaz(QGraphicsItem *elemento)
     if (elemento == nullptr)
         return;
 
-    // Coordenadas de pantalla -> escena: se suma la posición de la cámara.
     elemento->setPos(elemento->pos() + origenCamara);
     agregarElemento(elemento);
     itemsInterfaz.push_back(elemento);
@@ -123,7 +114,6 @@ void Nivel::agregarElementoInterfaz(QGraphicsItem *elemento)
 
 QRectF Nivel::areaPantalla() const
 {
-    // Si el mapa es más pequeño que la pantalla, se usa el tamaño del mapa.
     const double ancho = limites.width() > 0.0 ? std::min(limites.width(), ANCHO_PANTALLA)
                                                : ANCHO_PANTALLA;
     const double alto = limites.height() > 0.0 ? std::min(limites.height(), ALTO_PANTALLA)
@@ -146,10 +136,6 @@ void Nivel::moverCamara(const QPointF &origen)
     for (QGraphicsItem *item : itemsInterfaz)
         item->setPos(item->pos() + desplazamiento);
 }
-
-// ===========================================================================
-// Mapa de Tiled
-// ===========================================================================
 
 void Nivel::cargarMapaTiled(const QString &rutaMapa)
 {
@@ -177,7 +163,6 @@ void Nivel::cargarMapaTiled(const QString &rutaMapa)
 
     leerTilesets(mapa);
 
-    // Todas las capas de tiles se pintan, en orden, sobre un único lienzo.
     QPixmap lienzo(int(limites.width()), int(limites.height()));
     lienzo.fill(Qt::transparent);
     QPainter pintor(&lienzo);
@@ -198,7 +183,6 @@ void Nivel::cargarMapaTiled(const QString &rutaMapa)
         }
         else if (tipo == "objectgroup")
         {
-            // La capa se identifica por el nombre que se le dio en Tiled.
             if (nombre.startsWith("Colisi", Qt::CaseInsensitive))
                 leerColisiones(capa);
             else if (nombre.startsWith("Puntos", Qt::CaseInsensitive))
@@ -221,7 +205,6 @@ void Nivel::cargarMapaTiled(const QString &rutaMapa)
 
 void Nivel::leerTilesets(const QJsonObject &mapa)
 {
-    // Cada imagen de un tileset tiene un gid = firstgid + id.
     const QJsonArray tilesets = mapa["tilesets"].toArray();
     for (const QJsonValue &valor : tilesets)
     {
@@ -257,7 +240,7 @@ void Nivel::dibujarCapaTiles(const QJsonObject &capa, QPainter &pintor,
         const unsigned int gidCompleto = unsigned(datos[indice].toDouble());
         const int gid = int(gidCompleto & MASCARA_GID);
         if (gid == 0)
-            continue;   // celda vacía
+            continue;
 
         auto encontrada = rutasPorGid.find(gid);
         if (encontrada == rutasPorGid.end())
@@ -268,7 +251,6 @@ void Nivel::dibujarCapaTiles(const QJsonObject &capa, QPainter &pintor,
         const int fila = indice / columnas;
         const int columna = indice % columnas;
 
-        // Tiled apoya cada imagen en la esquina inferior izquierda de su celda.
         pintor.drawImage(columna * anchoTile, (fila + 1) * altoTile - imagen.height(), imagen);
     }
     pintor.setOpacity(1.0);
@@ -283,7 +265,7 @@ void Nivel::crearObjetosDeCapa(const QJsonObject &capa, int indiceCapa,
     {
         const QJsonObject objeto = valor.toObject();
         if (!objeto.contains("gid") || !objeto["visible"].toBool(true))
-            continue;   // en estas capas solo se dibujan objetos con imagen
+            continue;
 
         const unsigned int gidCompleto = unsigned(objeto["gid"].toDouble());
         const int gid = int(gidCompleto & MASCARA_GID);
@@ -293,14 +275,12 @@ void Nivel::crearObjetosDeCapa(const QJsonObject &capa, int indiceCapa,
             throw errorMapa("Objeto sin imagen en el mapa (gid " + QString::number(gid) + ")");
         const QString &ruta = encontrada->second;
 
-        // Tamaño exacto del objeto en Tiled (la imagen completa se ajusta a él).
         const QSize tamanio(std::max(1, qRound(objeto["width"].toDouble())),
                             std::max(1, qRound(objeto["height"].toDouble())));
 
         const QImage imagen = aplicarVolteo(obtenerImagen(ruta), gidCompleto)
                                   .scaled(tamanio, Qt::IgnoreAspectRatio, Qt::FastTransformation);
 
-        // En Tiled, (x, y) de un objeto con imagen es su esquina inferior izquierda.
         const double x = objeto["x"].toDouble();
         const double y = objeto["y"].toDouble();
 
@@ -308,12 +288,9 @@ void Nivel::crearObjetosDeCapa(const QJsonObject &capa, int indiceCapa,
         sprite->setTransformationMode(Qt::FastTransformation);
         sprite->setOffset(0, -tamanio.height());
         sprite->setPos(qRound(x), qRound(y));
-        sprite->setRotation(objeto["rotation"].toDouble());   // gira alrededor de esa esquina
+        sprite->setRotation(objeto["rotation"].toDouble());
         sprite->setOpacity(opacidad * objeto["opacity"].toDouble(1.0));
 
-        // Base visible: la y de Tiled es el borde inferior de la imagen COMPLETA,
-        // que incluye un margen transparente. La base visible es donde el
-        // objeto "toca el suelo", igual que la línea de los pies de Robin.
         const QImage &original = obtenerImagen(ruta);
         int filaBase = obtenerFilaBaseVisible(ruta);
         if (gidCompleto & VOLTEO_VERTICAL)
@@ -324,10 +301,6 @@ void Nivel::crearObjetosDeCapa(const QJsonObject &capa, int indiceCapa,
         double profundidadManual = 0.0;
         if (leerPropiedadNumerica(objeto, "profundidad", profundidadManual))
         {
-            // Ajuste manual desde Tiled para casos que la regla automática no
-            // resuelve (objetos que se solapan en perspectiva). El valor es una
-            // "línea de suelo" en coordenadas y de la escena: Robin queda
-            // delante si sus pies están más abajo y detrás si están más arriba.
             sprite->setZValue(profundidadManual);
         }
         else if (primerPlano)
@@ -340,7 +313,7 @@ void Nivel::crearObjetosDeCapa(const QJsonObject &capa, int indiceCapa,
         }
         else
         {
-            sprite->setZValue(baseVisible);   // delante o detrás de Robin según su base
+            sprite->setZValue(baseVisible);
         }
 
         agregarElemento(sprite);
@@ -382,7 +355,6 @@ void Nivel::leerColisiones(const QJsonObject &capa)
 
         if (objeto.contains("polygon"))
         {
-            // Polígono cerrado: el área interior bloquea el paso.
             QPolygonF poligono;
             for (const QJsonValue &punto : objeto["polygon"].toArray())
                 poligono << QPointF(x + punto["x"].toDouble(), y + punto["y"].toDouble());
@@ -391,8 +363,6 @@ void Nivel::leerColisiones(const QJsonObject &capa)
         }
         else if (objeto.contains("polyline"))
         {
-            // Polilínea abierta: se convierte en una pared delgada. Sirve para
-            // muros curvos que dejan una abertura (por ejemplo, junto a una escalera).
             const QJsonArray puntos = objeto["polyline"].toArray();
             if (puntos.size() < 2)
                 continue;
@@ -420,7 +390,6 @@ void Nivel::leerColisiones(const QJsonObject &capa)
                 forma.addRect(QRectF(x, y, ancho, alto));
         }
 
-        // Rotación de Tiled: alrededor del punto (x, y) del objeto.
         const double rotacion = objeto["rotation"].toDouble();
         if (!qFuzzyIsNull(rotacion))
         {
@@ -449,8 +418,6 @@ void Nivel::leerPuntosAparicion(const QJsonObject &capa)
 bool Nivel::leerPropiedadNumerica(const QJsonObject &objeto, const QString &nombre,
                                   double &valor)
 {
-    // Tiled guarda las propiedades personalizadas como una lista de
-    // {"name": ..., "type": ..., "value": ...}.
     for (const QJsonValue &propiedad : objeto["properties"].toArray())
     {
         if (propiedad["name"].toString() == nombre && propiedad["value"].isDouble())
@@ -464,7 +431,6 @@ bool Nivel::leerPropiedadNumerica(const QJsonObject &objeto, const QString &nomb
 
 bool Nivel::esSuperficieTransitable(const QString &rutaImagen, const QString &tipo) const
 {
-    // En Tiled se puede forzar con la clase del objeto: "superficie" o "elevado".
     if (tipo.compare("superficie", Qt::CaseInsensitive) == 0)
         return true;
     if (tipo.compare("elevado", Qt::CaseInsensitive) == 0)
@@ -501,8 +467,6 @@ QPixmap Nivel::prepararImagenParaObjeto(const QString &ruta, const ObjetoMapa &o
     if (objeto.volteadoVertical)
         volteo |= VOLTEO_VERTICAL;
 
-    // Mismo factor de escala que Tiled aplicó a la imagen original del objeto.
-    // Así una imagen de otro ancho no se estira.
     const QImage imagenMapa = aplicarVolteo(obtenerImagen(objeto.rutaImagen), volteo);
     const double escalaX = objeto.rectangulo.width() / imagenMapa.width();
     const double escalaY = objeto.rectangulo.height() / imagenMapa.height();
@@ -516,13 +480,11 @@ QPixmap Nivel::prepararImagenParaObjeto(const QString &ruta, const ObjetoMapa &o
     const QSize tamanioObjeto(std::max(1, qRound(objeto.rectangulo.width())),
                               std::max(1, qRound(objeto.rectangulo.height())));
 
-    // Posición por defecto: centrada y apoyada en el borde inferior del lienzo.
     QPointF destino((tamanioObjeto.width() - escalada.width()) / 2.0,
                     tamanioObjeto.height() - escalada.height());
 
     if (alinearPorContorno)
     {
-        // Centro de la base del contorno en cada imagen (en px de la escena).
         QRect zonaMapa = calcularAreaVisible(imagenMapa, 250, 70);
         QRect zonaNueva = calcularAreaVisible(nueva, 250, 70);
         if (zonaMapa.isEmpty())
@@ -545,10 +507,6 @@ QPixmap Nivel::prepararImagenParaObjeto(const QString &ruta, const ObjetoMapa &o
     return lienzo;
 }
 
-// ===========================================================================
-// Colisiones
-// ===========================================================================
-
 bool Nivel::hayColision(const QRectF &caja) const
 {
     for (const QPainterPath &forma : formasColision)
@@ -568,18 +526,14 @@ void Nivel::resolverColisiones(Personaje *personaje, const QPointF &posicionAnte
     const QPointF deseada = personaje->obtenerPosicion();
     const QRectF cajaAnterior = personaje->obtenerCajaPies(posicionAnterior);
 
-    // Si ya estaba encima de un obstáculo del mapa (por ejemplo, un punto de
-    // aparición mal ubicado), se le deja moverse para que pueda salir.
     if (hayColision(cajaAnterior))
         return;
 
-    // Área compartida entre dos cajas (0 si no se tocan).
     auto areaSolape = [](const QRectF &a, const QRectF &b) {
         const QRectF comun = a.intersected(b);
         return comun.isEmpty() ? 0.0 : comun.width() * comun.height();
     };
 
-    // ¿La posición de prueba choca con el mapa o con otro personaje?
     auto bloqueada = [&](const QPointF &prueba) {
         const QRectF caja = personaje->obtenerCajaPies(prueba);
         if (hayColision(caja))
@@ -590,7 +544,7 @@ void Nivel::resolverColisiones(Personaje *personaje, const QPointF &posicionAnte
             const double despues = areaSolape(caja, obstaculo);
             if (despues <= 0.0)
                 continue;
-            // Si ya se solapaban, se acepta el movimiento que no lo empeora.
+
             const double antes = areaSolape(cajaAnterior, obstaculo);
             if (antes <= 0.0 || despues > antes)
                 return true;
@@ -600,12 +554,10 @@ void Nivel::resolverColisiones(Personaje *personaje, const QPointF &posicionAnte
 
     QPointF resultado = posicionAnterior;
 
-    // Eje horizontal
     const QPointF pruebaX(deseada.x(), posicionAnterior.y());
     if (!bloqueada(pruebaX))
         resultado.setX(deseada.x());
 
-    // Eje vertical (partiendo de lo que ya se aceptó en x)
     const QPointF pruebaY(resultado.x(), deseada.y());
     if (!bloqueada(pruebaY))
         resultado.setY(deseada.y());
@@ -618,7 +570,6 @@ void Nivel::restringirALimites(Personaje *personaje) const
     if (personaje == nullptr)
         return;
 
-    // La posición es el centro inferior del sprite.
     const QSizeF tamanio = personaje->obtenerTamanio();
     const double mitadAncho = tamanio.width() / 2.0;
 
@@ -634,15 +585,10 @@ void Nivel::restringirALimites(Personaje *personaje) const
     personaje->establecerPosicion(posicion);
 }
 
-// ===========================================================================
-// Depuración
-// ===========================================================================
-
 void Nivel::alternarDepuracion()
 {
     depuracionActiva = !depuracionActiva;
 
-    // Los ítems se crean la primera vez y luego solo se muestran u ocultan.
     if (itemsDepuracion.empty() && depuracionActiva)
     {
         const QPen borde(QColor(255, 40, 40), 1.0);
@@ -676,10 +622,6 @@ void Nivel::actualizarDepuracion(const Personaje *personaje)
     if (depuracionActiva && cajaPiesDepuracion != nullptr && personaje != nullptr)
         cajaPiesDepuracion->setRect(personaje->obtenerCajaPies(personaje->obtenerPosicion()));
 }
-
-// ===========================================================================
-// Imágenes
-// ===========================================================================
 
 const QImage &Nivel::obtenerImagen(const QString &ruta)
 {
@@ -728,10 +670,9 @@ QImage Nivel::aplicarVolteo(const QImage &imagen, unsigned int gid)
     if ((gid & (VOLTEO_HORIZONTAL | VOLTEO_VERTICAL | VOLTEO_DIAGONAL)) == 0)
         return imagen;
 
-    // Orden de Tiled: primero el volteo diagonal, luego horizontal y vertical.
     QTransform transformacion;
     if (gid & VOLTEO_DIAGONAL)
-        transformacion = QTransform(0, 1, 1, 0, 0, 0);   // intercambia x e y
+        transformacion = QTransform(0, 1, 1, 0, 0, 0);
     if (gid & VOLTEO_HORIZONTAL)
         transformacion = transformacion * QTransform::fromScale(-1, 1);
     if (gid & VOLTEO_VERTICAL)
@@ -769,10 +710,6 @@ QRect Nivel::calcularAreaVisible(const QImage &imagen, int umbralAlfa, int lumin
     return QRect(QPoint(minX, minY), QPoint(maxX, maxY));
 }
 
-// ===========================================================================
-// Sprites sueltos (se conserva de los bloques anteriores)
-// ===========================================================================
-
 QGraphicsPixmapItem *Nivel::colocarSpriteEstatico(const QString &ruta,
                                                   const QPointF &base,
                                                   const QSizeF &tamanioMaximo,
@@ -809,10 +746,6 @@ QGraphicsPixmapItem *Nivel::colocarSpriteEstatico(const QString &ruta,
     return sprite;
 }
 
-// ===========================================================================
-// Acciones, colisiones removibles y cuadro de diálogo
-// ===========================================================================
-
 bool Nivel::haFinalizado() const
 {
     return false;
@@ -825,7 +758,6 @@ int Nivel::numeroNivel() const
 
 void Nivel::procesarAccion(Accion accion)
 {
-    // Por defecto la única acción común es avanzar un diálogo abierto.
     if (accion == Accion::Interactuar && dialogoAbierto())
         avanzarDialogo();
 }
@@ -841,7 +773,6 @@ QRectF Nivel::eliminarColisionesDentroDe(const QRectF &zona)
             eliminadas = eliminadas.united(formasColision[i].boundingRect());
             formasColision.erase(formasColision.begin() + long(i));
 
-            // Si ya existía su dibujo de depuración, se oculta y deja de alternarse.
             if (i < dibujosColision.size())
             {
                 QGraphicsItem *dibujo = dibujosColision[i];
@@ -862,7 +793,6 @@ QRectF Nivel::eliminarColisionesDentroDe(const QRectF &zona)
 
 void Nivel::crearCuadroDialogo()
 {
-    // Medidas relativas a la escena: franja inferior con margen.
     const double margen = 12.0;
     const double alto = 132.0;
     const QRectF pantalla = areaPantalla();
@@ -922,7 +852,6 @@ void Nivel::mostrarDialogo(const QString &nombre, const QString &rutaRetrato,
 
     nombreDialogo->setText(nombre);
 
-    // El retrato solo se vuelve a escalar si cambió.
     if (rutaRetrato != rutaRetratoActual)
     {
         rutaRetratoActual = rutaRetrato;
@@ -945,7 +874,7 @@ void Nivel::mostrarDialogo(const QString &nombre, const QString &rutaRetrato,
 void Nivel::mostrarPaginaActual()
 {
     textoDialogo->setPlainText(paginasDialogo[paginaActual]);
-    // En la última página el indicador señala que E cierra el diálogo.
+
     indicadorDialogo->setText(paginaActual + 1 < paginasDialogo.size() ? "E ▸" : "E ✕");
 }
 
@@ -961,7 +890,6 @@ void Nivel::avanzarDialogo()
         return;
     }
 
-    // No hay más páginas: se cierra.
     paginasDialogo.clear();
     paginaActual = 0;
     fondoDialogo->setVisible(false);
@@ -975,10 +903,6 @@ bool Nivel::dialogoAbierto() const
 {
     return fondoDialogo != nullptr && fondoDialogo->isVisible();
 }
-
-// ===========================================================================
-// Profundidad por id y HUD
-// ===========================================================================
 
 void Nivel::fijarProfundidadObjeto(int idTiled, double profundidad)
 {
@@ -998,7 +922,6 @@ void Nivel::crearHUD()
     fuente.setPointSize(9);
     fuente.setBold(true);
 
-    // Dos filas: vida y energía. Cada una con fondo, barra y texto.
     QGraphicsRectItem **barras[] = {&barraVida, &barraEnergia};
     QGraphicsSimpleTextItem **textos[] = {&textoVida, &textoEnergia};
     const QColor colores[] = {QColor(200, 50, 50), QColor(70, 150, 230)};
@@ -1049,10 +972,6 @@ void Nivel::actualizarHUD(int vida, int vidaMaxima, double energia, double energ
     textoEnergia->setText(QString("Energía %1").arg(int(energia)));
 }
 
-// ===========================================================================
-// Normalización de fotogramas y avisos breves
-// ===========================================================================
-
 FotogramasNormalizados Nivel::normalizarFotogramas(const std::vector<QString> &rutas,
                                                    double tamanio, bool igualarCadaFotograma,
                                                    int umbralAlfa, int luminanciaMaxima)
@@ -1061,7 +980,6 @@ FotogramasNormalizados Nivel::normalizarFotogramas(const std::vector<QString> &r
     if (rutas.empty())
         return resultado;
 
-    // 1. Zona de referencia de cada fotograma (núcleo opaco o zona visible).
     std::vector<const QImage *> imagenes;
     std::vector<QRect> zonas;
     QRect zonaComun;
@@ -1076,8 +994,6 @@ FotogramasNormalizados Nivel::normalizarFotogramas(const std::vector<QString> &r
         zonaComun = zonaComun.united(zona);
     }
 
-    // 2. Factor de escala de cada fotograma y posición de su ancla (centro de
-    //    la base de la zona de referencia) ya escalada.
     std::vector<double> factores;
     std::vector<QPointF> anclas;
     for (std::size_t i = 0; i < imagenes.size(); ++i)
@@ -1090,7 +1006,6 @@ FotogramasNormalizados Nivel::normalizarFotogramas(const std::vector<QString> &r
                                  (zona.bottom() + 1) * factor));
     }
 
-    // 3. Lienzo común: cabe cualquier fotograma con su ancla en el mismo punto.
     double izquierda = 0, derecha = 0, arriba = 0, abajo = 0;
     for (std::size_t i = 0; i < imagenes.size(); ++i)
     {
@@ -1118,7 +1033,6 @@ FotogramasNormalizados Nivel::normalizarFotogramas(const std::vector<QString> &r
         resultado.fotogramas.push_back(fotograma);
     }
 
-    // 4. Anclas en el lienzo común.
     resultado.anclaBase = QPointF(izquierda, arriba);
     if (igualarCadaFotograma)
     {
@@ -1181,9 +1095,6 @@ void Nivel::mostrarAviso(const QString &texto)
         agregarElementoInterfaz(textoAviso);
     }
 
-    // Centrado en la parte superior de la pantalla. El texto se ubica en
-    // coordenadas de pantalla + cámara; el fondo conserva la posición de la
-    // cámara y su rectángulo va en coordenadas de pantalla.
     textoAviso->setText(texto);
     const QRectF pantalla = areaPantalla();
     const QRectF medida = textoAviso->boundingRect();
@@ -1193,7 +1104,7 @@ void Nivel::mostrarAviso(const QString &texto)
 
     textoAviso->setVisible(true);
     fondoAviso->setVisible(true);
-    tiempoAviso = 1.6;   // segundos visible
+    tiempoAviso = 1.6;
 }
 
 void Nivel::actualizarAvisos(double dt)
