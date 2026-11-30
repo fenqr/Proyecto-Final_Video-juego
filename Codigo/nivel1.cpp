@@ -313,6 +313,11 @@ int Nivel1::numeroNivel() const
     return 1;
 }
 
+HistorialGuardian Nivel1::obtenerHistorialGuardian() const
+{
+    return guardian != nullptr ? guardian->obtenerHistorial() : HistorialGuardian();
+}
+
 // ===========================================================================
 // Preparación
 // ===========================================================================

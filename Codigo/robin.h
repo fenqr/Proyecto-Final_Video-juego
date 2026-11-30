@@ -4,6 +4,7 @@
 #include "personaje.h"
 
 #include <QPointF>
+#include <array>
 
 // Orientación de Robin en la vista cenital.
 enum class Direccion
@@ -63,6 +64,22 @@ public:
     // Vuelve a empezar con vida y energía completas (tras ser derrotada).
     void reaparecer(const QPointF &posicionInicial);
 
+    // ---- Modo lateral (nivel 2: plataformas con gravedad) -------------------
+    // Robin deja de moverse sola: el nivel integra la física con un paso fijo
+    // (aplicarGravedad + desplazar + colisiones) y le informa si toca el suelo.
+    // actualizar() solo gestiona temporizadores y animaciones.
+    void activarModoLateral();
+    bool enModoLateral() const;
+
+    void establecerIntencionLateral(int ejeX);   // -1, 0 o 1 (A / D)
+    void aplicarGravedad(double dt);             // también cuenta el tiempo en el aire
+    bool saltar();                               // false si ya está en el aire
+    void aterrizar();                            // pies sobre una superficie
+    void dejarSuelo();                           // no hay nada bajo los pies
+    void golpearTecho();                         // la cabeza choca: deja de subir
+    bool estaEnSuelo() const;
+    void reiniciarFisicaLateral();               // tras caer al abismo
+
 private:
     void cargarAnimaciones();
     void calcularVelocidad();
@@ -100,6 +117,29 @@ private:
     Animacion especial;      // Hana Hana no Mi
     Animacion herida;
     Animacion derrota;
+
+    // Modo lateral (recursos del nivel 2). Se cargan solo al activarlo.
+    void seleccionarAnimacionLateral();
+
+    bool modoLateral;
+    bool enSuelo;
+    bool saltoUsado;              // impide saltar de nuevo en el aire
+    double tiempoEnAire;          // para el margen de salto al borde de una plataforma
+    double tiempoDesdeAterrizaje;
+    Animacion reposoLateral;
+    Animacion correrLateral;
+    std::array<Animacion, 6> posesSalto;   // salto/f01_c01 ... f01_c06
+    Animacion ataqueLateral;     // combate f01: ataque básico
+    Animacion especialLateral;   // combate f02: Hana Hana no Mi
+    Animacion heridaLateral;     // combate f03: recibe un golpe
+    Animacion derrotaLateral;    // combate f04: cae derrotada
+
+    // Animaciones que marcan la duración de cada acción (lateral o vista superior).
+    const Animacion &animacionAtaqueActual() const;
+    const Animacion &animacionEspecialActual() const;
+    const Animacion &animacionHeridaActual() const;
+    const Animacion &animacionDerrotaActual() const;
+    void detenerAccion();   // frena al atacar o recibir un golpe
 };
 
 #endif // ROBIN_H

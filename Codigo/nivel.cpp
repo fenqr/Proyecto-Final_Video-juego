@@ -64,6 +64,9 @@ Nivel::Nivel(QGraphicsScene *escena)
       limites(0.0, 0.0, 0.0, 0.0),
       depuracionActiva(false),
       cajaPiesDepuracion(nullptr),
+      origenCamara(0.0, 0.0),
+      veloPausa(nullptr),
+      textoPausa(nullptr),
       textoAviso(nullptr),
       fondoAviso(nullptr),
       tiempoAviso(0.0),
@@ -105,6 +108,43 @@ void Nivel::agregarElemento(QGraphicsItem *elemento)
 
     escena->addItem(elemento);
     elementos.push_back(elemento);
+}
+
+void Nivel::agregarElementoInterfaz(QGraphicsItem *elemento)
+{
+    if (elemento == nullptr)
+        return;
+
+    // Coordenadas de pantalla -> escena: se suma la posición de la cámara.
+    elemento->setPos(elemento->pos() + origenCamara);
+    agregarElemento(elemento);
+    itemsInterfaz.push_back(elemento);
+}
+
+QRectF Nivel::areaPantalla() const
+{
+    // Si el mapa es más pequeño que la pantalla, se usa el tamaño del mapa.
+    const double ancho = limites.width() > 0.0 ? std::min(limites.width(), ANCHO_PANTALLA)
+                                               : ANCHO_PANTALLA;
+    const double alto = limites.height() > 0.0 ? std::min(limites.height(), ALTO_PANTALLA)
+                                               : ALTO_PANTALLA;
+    return QRectF(0.0, 0.0, ancho, alto);
+}
+
+QRectF Nivel::obtenerAreaCamara() const
+{
+    return areaPantalla().translated(origenCamara);
+}
+
+void Nivel::moverCamara(const QPointF &origen)
+{
+    const QPointF desplazamiento = origen - origenCamara;
+    if (desplazamiento.isNull())
+        return;
+
+    origenCamara = origen;
+    for (QGraphicsItem *item : itemsInterfaz)
+        item->setPos(item->pos() + desplazamiento);
 }
 
 // ===========================================================================
@@ -825,20 +865,21 @@ void Nivel::crearCuadroDialogo()
     // Medidas relativas a la escena: franja inferior con margen.
     const double margen = 12.0;
     const double alto = 132.0;
-    const QRectF caja(limites.left() + margen, limites.bottom() - alto - margen,
-                      limites.width() - 2 * margen, alto);
+    const QRectF pantalla = areaPantalla();
+    const QRectF caja(pantalla.left() + margen, pantalla.bottom() - alto - margen,
+                      pantalla.width() - 2 * margen, alto);
 
     fondoDialogo = new QGraphicsRectItem(caja);
     fondoDialogo->setBrush(QColor(20, 24, 18, 225));
     fondoDialogo->setPen(QPen(QColor(205, 180, 120), 3.0));
     fondoDialogo->setZValue(Profundidad::INTERFAZ);
-    agregarElemento(fondoDialogo);
+    agregarElementoInterfaz(fondoDialogo);
 
     retratoDialogo = new QGraphicsPixmapItem();
     retratoDialogo->setPos(caja.left() + 12, caja.top() + 11);
     retratoDialogo->setTransformationMode(Qt::SmoothTransformation);
     retratoDialogo->setZValue(Profundidad::INTERFAZ + 1);
-    agregarElemento(retratoDialogo);
+    agregarElementoInterfaz(retratoDialogo);
 
     QFont fuenteNombre;
     fuenteNombre.setPointSize(12);
@@ -849,7 +890,7 @@ void Nivel::crearCuadroDialogo()
     nombreDialogo->setBrush(QColor(240, 205, 120));
     nombreDialogo->setPos(caja.left() + 136, caja.top() + 10);
     nombreDialogo->setZValue(Profundidad::INTERFAZ + 1);
-    agregarElemento(nombreDialogo);
+    agregarElementoInterfaz(nombreDialogo);
 
     QFont fuenteTexto;
     fuenteTexto.setPointSize(12);
@@ -860,14 +901,14 @@ void Nivel::crearCuadroDialogo()
     textoDialogo->setTextWidth(caja.width() - 136 - 20);
     textoDialogo->setPos(caja.left() + 132, caja.top() + 34);
     textoDialogo->setZValue(Profundidad::INTERFAZ + 1);
-    agregarElemento(textoDialogo);
+    agregarElementoInterfaz(textoDialogo);
 
     indicadorDialogo = new QGraphicsSimpleTextItem("E ▸");
     indicadorDialogo->setFont(fuenteNombre);
     indicadorDialogo->setBrush(QColor(240, 205, 120));
     indicadorDialogo->setPos(caja.right() - 44, caja.bottom() - 28);
     indicadorDialogo->setZValue(Profundidad::INTERFAZ + 1);
-    agregarElemento(indicadorDialogo);
+    agregarElementoInterfaz(indicadorDialogo);
 }
 
 void Nivel::mostrarDialogo(const QString &nombre, const QString &rutaRetrato,
@@ -948,7 +989,8 @@ void Nivel::fijarProfundidadObjeto(int idTiled, double profundidad)
 
 void Nivel::crearHUD()
 {
-    const QPointF origen(limites.left() + 14, limites.top() + 12);
+    const QRectF pantalla = areaPantalla();
+    const QPointF origen(pantalla.left() + 14, pantalla.top() + 12);
     const double ancho = 180.0;
     const double alto = 14.0;
 
@@ -969,20 +1011,20 @@ void Nivel::crearHUD()
         fondo->setBrush(QColor(20, 20, 20, 200));
         fondo->setPen(QPen(QColor(205, 180, 120), 1.5));
         fondo->setZValue(Profundidad::INTERFAZ);
-        agregarElemento(fondo);
+        agregarElementoInterfaz(fondo);
 
         *barras[i] = new QGraphicsRectItem(marco);
         (*barras[i])->setBrush(colores[i]);
         (*barras[i])->setPen(Qt::NoPen);
         (*barras[i])->setZValue(Profundidad::INTERFAZ + 1);
-        agregarElemento(*barras[i]);
+        agregarElementoInterfaz(*barras[i]);
 
         *textos[i] = new QGraphicsSimpleTextItem();
         (*textos[i])->setFont(fuente);
         (*textos[i])->setBrush(QColor(245, 240, 225));
         (*textos[i])->setPos(origen.x(), marco.top() - 2);
         (*textos[i])->setZValue(Profundidad::INTERFAZ + 1);
-        agregarElemento(*textos[i]);
+        agregarElementoInterfaz(*textos[i]);
     }
 }
 
@@ -1090,6 +1132,34 @@ FotogramasNormalizados Nivel::normalizarFotogramas(const std::vector<QString> &r
     return resultado;
 }
 
+void Nivel::mostrarPausa(bool visible)
+{
+    if (veloPausa == nullptr)
+    {
+        const QRectF pantalla = areaPantalla();
+        veloPausa = new QGraphicsRectItem(pantalla);
+        veloPausa->setBrush(QColor(0, 0, 0, 150));
+        veloPausa->setPen(Qt::NoPen);
+        veloPausa->setZValue(Profundidad::INTERFAZ + 50);
+        agregarElementoInterfaz(veloPausa);
+
+        textoPausa = new QGraphicsSimpleTextItem("Pausa\n\nEsc para continuar");
+        QFont fuente;
+        fuente.setPointSize(20);
+        fuente.setBold(true);
+        textoPausa->setFont(fuente);
+        textoPausa->setBrush(QColor(245, 230, 190));
+        const QRectF medida = textoPausa->boundingRect();
+        textoPausa->setPos(pantalla.center().x() - medida.width() / 2.0,
+                           pantalla.center().y() - medida.height() / 2.0);
+        textoPausa->setZValue(Profundidad::INTERFAZ + 51);
+        agregarElementoInterfaz(textoPausa);
+    }
+
+    veloPausa->setVisible(visible);
+    textoPausa->setVisible(visible);
+}
+
 void Nivel::mostrarAviso(const QString &texto)
 {
     if (textoAviso == nullptr)
@@ -1102,20 +1172,23 @@ void Nivel::mostrarAviso(const QString &texto)
         fondoAviso->setBrush(QColor(20, 20, 20, 190));
         fondoAviso->setPen(QPen(QColor(205, 180, 120), 1.5));
         fondoAviso->setZValue(Profundidad::INTERFAZ + 2);
-        agregarElemento(fondoAviso);
+        agregarElementoInterfaz(fondoAviso);
 
         textoAviso = new QGraphicsSimpleTextItem();
         textoAviso->setFont(fuente);
         textoAviso->setBrush(QColor(250, 230, 160));
         textoAviso->setZValue(Profundidad::INTERFAZ + 3);
-        agregarElemento(textoAviso);
+        agregarElementoInterfaz(textoAviso);
     }
 
-    // Centrado en la parte superior de la escena.
+    // Centrado en la parte superior de la pantalla. El texto se ubica en
+    // coordenadas de pantalla + cámara; el fondo conserva la posición de la
+    // cámara y su rectángulo va en coordenadas de pantalla.
     textoAviso->setText(texto);
+    const QRectF pantalla = areaPantalla();
     const QRectF medida = textoAviso->boundingRect();
-    const QPointF posicion(limites.center().x() - medida.width() / 2.0, limites.top() + 14.0);
-    textoAviso->setPos(posicion);
+    const QPointF posicion(pantalla.center().x() - medida.width() / 2.0, pantalla.top() + 14.0);
+    textoAviso->setPos(origenCamara + posicion);
     fondoAviso->setRect(QRectF(posicion, medida.size()).adjusted(-10, -5, 10, 5));
 
     textoAviso->setVisible(true);

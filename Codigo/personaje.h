@@ -80,6 +80,18 @@ protected:
                                      double segundosPorFotograma,
                                      Qt::TransformationMode modo);
 
+    // Variante con un factor de escala fijo (en lugar de una altura). Sirve
+    // para que varias animaciones dibujadas en lienzos distintos conserven
+    // la misma proporción del personaje (nivel 2).
+    //   centrarCadaFotograma = false: eje común de toda la animación (como
+    //     cargarAnimacion); true: cada fotograma se centra en su propia zona
+    //     visible (poses en el aire que se desplazan dentro del lienzo).
+    static Animacion cargarAnimacionEscalada(const std::vector<QString> &rutas,
+                                             double factor,
+                                             double segundosPorFotograma,
+                                             Qt::TransformationMode modo,
+                                             bool centrarCadaFotograma);
+
     // Rutas de una fila de la hoja original: carpeta/fFF_cCC.png
     static std::vector<QString> rutasDeFila(const QString &carpeta, int fila,
                                             int primeraColumna, int ultimaColumna);
@@ -107,6 +119,18 @@ protected:
 
 private:
     static QRect calcularAreaVisible(const QImage &imagen, int umbralAlfa);
+
+    // Lee las imágenes y mide su zona visible (común a las dos funciones de carga).
+    static void leerFotogramas(const std::vector<QString> &rutas,
+                               std::vector<QImage> &imagenes, std::vector<QRect> &areas);
+
+    // Recorta, escala y ancla cada fotograma (pies en el origen).
+    // centrosX: eje horizontal de apoyo de cada fotograma, en píxeles del PNG.
+    static Animacion construirAnimacion(const std::vector<QImage> &imagenes,
+                                        const std::vector<QRect> &areas,
+                                        const std::vector<double> &centrosX,
+                                        double factor, double segundosPorFotograma,
+                                        Qt::TransformationMode modo);
     void mostrarFotogramaActual();
 
     const Animacion *animacionActual;   // no es propiedad: pertenece a la clase derivada

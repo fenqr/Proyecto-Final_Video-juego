@@ -22,6 +22,12 @@ public:
     explicit Juego(Dificultad dificultad, QWidget *parent = nullptr);
     ~Juego();
 
+    // Pausa (Escape). Mientras está en pausa el nivel no se actualiza, así que
+    // el temporizador del derrumbe tampoco descuenta. La interfaz de menús
+    // puede llamar a estas funciones y escuchar la señal pausaCambiada.
+    void establecerPausa(bool activa);
+    bool estaPausado() const;
+
 protected:
     void keyPressEvent(QKeyEvent *evento) override;
     void keyReleaseEvent(QKeyEvent *evento) override;
@@ -33,6 +39,9 @@ signals:
     // El nivel 2 se conectará aquí para la transición.
     void nivelFinalizado(int numeroNivel);
 
+    // Se emite al entrar o salir de la pausa (para un menú de pausa externo).
+    void pausaCambiada(bool activa);
+
 private slots:
     void actualizar();
     void alFinalizarNivel(int numeroNivel);
@@ -42,6 +51,13 @@ private:
     bool procesarTecla(int tecla, bool presionada);
     void reiniciarTeclas();
 
+    // Sustituye el nivel actual por el nivel 2. Si falla la carga, muestra
+    // el error y cierra la ventana (no se lanza la excepción desde un slot).
+    void cargarNivel2();
+
+    // La vista muestra la zona que indica el nivel (cámara).
+    void sincronizarCamara();
+
     QGraphicsScene *escena;
     QGraphicsView *vista;
     QTimer *temporizador;
@@ -50,7 +66,12 @@ private:
     Dificultad dificultad;   // elegida al iniciar; no cambia durante la partida
     Nivel *nivelActual;      // propiedad de Juego
     bool finalNotificado;    // la señal se emite una sola vez por nivel
+    bool pausado;
     EstadoTeclado teclas;
+
+    // Memoria del guardián al terminar el nivel 1. Se guarda aquí porque el
+    // Nivel1 (y su guardián) se destruyen al pasar al nivel 2.
+    HistorialGuardian historialGuardian;
 };
 
 #endif // JUEGO_H

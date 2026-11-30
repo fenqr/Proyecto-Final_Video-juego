@@ -19,6 +19,13 @@ qt_add_executable(Proyectofinal
     nivel.h
     nivel1.cpp
     nivel1.h
+    nivel2.cpp
+    nivel2.h
+    plataforma.cpp
+    plataforma.h
+    roca.cpp
+    roca.h
+    dificultad.h
     pilar.cpp
     pilar.h
     puzzle.cpp

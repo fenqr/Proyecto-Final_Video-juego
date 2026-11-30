@@ -29,6 +29,7 @@ struct EstadoTeclado
     bool abajo = false;
     bool izquierda = false;
     bool derecha = false;
+    bool saltar = false;   // barra espaciadora (solo la usa el nivel 2)
 };
 
 // Acciones puntuales del jugador (una por pulsación).
@@ -105,9 +106,33 @@ public:
 
     QRectF obtenerLimites() const;
 
+    // Zona de la escena que debe mostrar la vista (cámara). En el nivel 1
+    // coincide con todo el mapa; en el nivel 2 sigue a Robin.
+    QRectF obtenerAreaCamara() const;
+
+    // Pausa (Escape): Juego deja de actualizar el nivel y este muestra un
+    // velo con el texto "Pausa". La interfaz de menús puede sustituirlo.
+    void mostrarPausa(bool visible);
+
 protected:
+    // Tamaño de la pantalla de juego en píxeles de escena.
+    static constexpr double ANCHO_PANTALLA = 960.0;
+    static constexpr double ALTO_PANTALLA = 640.0;
+
+    // Rectángulo de la pantalla en coordenadas de pantalla (origen 0,0).
+    // El HUD, los avisos y el diálogo se colocan con estas medidas.
+    QRectF areaPantalla() const;
+
+    // Mueve la cámara: su esquina superior izquierda pasa a "origen" (escena)
+    // y la interfaz (HUD, avisos, diálogo) se desplaza con ella.
+    void moverCamara(const QPointF &origen);
+
     // Registra un ítem del escenario; el nivel lo liberará al destruirse.
     void agregarElemento(QGraphicsItem *elemento);
+
+    // Igual que agregarElemento, pero para la interfaz: el ítem se coloca en
+    // coordenadas de pantalla y acompaña a la cámara.
+    void agregarElementoInterfaz(QGraphicsItem *elemento);
 
     // ---- Mapa de Tiled (.tmj) --------------------------------------------
     // Lee el mapa exportado por Tiled y construye el escenario:
@@ -236,6 +261,14 @@ private:
     bool depuracionActiva;
     std::vector<QGraphicsItem *> itemsDepuracion;
     QGraphicsRectItem *cajaPiesDepuracion;
+
+    // Cámara: esquina superior izquierda visible e ítems que la acompañan
+    QPointF origenCamara;
+    std::vector<QGraphicsItem *> itemsInterfaz;   // no propietario (están en "elementos")
+
+    // Pausa
+    QGraphicsRectItem *veloPausa;
+    QGraphicsSimpleTextItem *textoPausa;
 
     // Aviso breve
     QGraphicsSimpleTextItem *textoAviso;

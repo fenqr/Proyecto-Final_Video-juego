@@ -37,6 +37,10 @@ public:
     bool haFinalizado() const override;
     int numeroNivel() const override;
 
+    // Lo que el guardián aprendió en este nivel. Juego lo guarda antes de
+    // destruir el nivel para que el guardián final empiece con esa memoria.
+    HistorialGuardian obtenerHistorialGuardian() const;
+
 private:
     // Tablilla arqueológica: nombre del objeto en Tiled y su inscripción.
     struct Tablilla

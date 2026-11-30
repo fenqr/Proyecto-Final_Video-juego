@@ -1,18 +1,11 @@
 #ifndef GUARDIAN_H
 #define GUARDIAN_H
 
+#include "dificultad.h"
 #include "personaje.h"
 
 #include <QPointF>
 #include <QString>
-
-// Dificultad elegida al iniciar la partida (no cambia automáticamente).
-enum class Dificultad
-{
-    Facil,
-    Normal,
-    Dificil
-};
 
 // Parámetros del guardián según la dificultad y su forma.
 struct ConfiguracionGuardian
@@ -103,6 +96,23 @@ public:
     const HistorialGuardian &obtenerHistorial() const;
     QString describirAprendizaje() const;
 
+    // Memoria heredada: el guardián final empieza con lo aprendido en el
+    // nivel 1 (Juego la conserva aunque se destruya el guardián anterior).
+    void establecerHistorial(const HistorialGuardian &historialPrevio);
+
+    // ---- Modo lateral (nivel 2) -------------------------------------------
+    // Se mueve solo en horizontal, sobre el suelo de su arena [xMinimo, xMaximo],
+    // con las animaciones laterales del nivel 2. No cae ni sale de la arena.
+    void activarModoLateral(double xMinimo, double xMaximo);
+
+    // Prioridad que el aprendizaje elige para el combate final.
+    enum class Prioridad
+    {
+        Esquiva,       // al menos el 60 % de los ataques fueron especiales
+        Contraataque   // en caso contrario
+    };
+    Prioridad obtenerPrioridad() const;
+
 private:
     // Aprendizaje: registra cada ataque recibido y si lo esquivó.
     void aprender(TipoAtaque tipo, bool esquivado);
@@ -140,6 +150,17 @@ private:
     Animacion ataqueAbajo, ataqueArriba, ataqueIzquierda, ataqueDerecha;
     Animacion herido;
     Animacion derrota;
+
+    // Modo lateral (recursos del nivel 2: los dibujos miran a la izquierda)
+    bool modoLateral;
+    double arenaMinima;
+    double arenaMaxima;
+    Animacion reposoLateral;   // movimiento f01
+    Animacion caminarLateral;  // movimiento f02
+    Animacion ataqueLateral;   // ataque f01
+    Animacion heridoLateral;   // danio_derrota f01
+    Animacion derrotaLateral;  // danio_derrota f02 (en orden inverso)
+    void seleccionarAnimacionLateral();
 };
 
 #endif // GUARDIAN_H

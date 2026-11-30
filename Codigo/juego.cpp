@@ -1,12 +1,15 @@
 #include "juego.h"
 #include "nivel1.h"
+#include "nivel2.h"
 
 #include <QColor>
 #include <QEvent>
 #include <QFocusEvent>
 #include <QKeyEvent>
+#include <QMessageBox>
 #include <QPainter>
 #include <QTimer>
+#include <exception>
 
 namespace
 {
@@ -21,7 +24,8 @@ Juego::Juego(Dificultad dificultad, QWidget *parent)
       temporizador(nullptr),
       dificultad(dificultad),
       nivelActual(nullptr),
-      finalNotificado(false)
+      finalNotificado(false),
+      pausado(false)
 {
     escena = new QGraphicsScene(this);
     escena->setSceneRect(0, 0, 960, 640);
@@ -56,6 +60,8 @@ Juego::Juego(Dificultad dificultad, QWidget *parent)
         throw;
     }
 
+    sincronizarCamara();
+
     // Ciclo de actualización
     temporizador = new QTimer(this);
     temporizador->setTimerType(Qt::PreciseTimer);
@@ -86,10 +92,11 @@ void Juego::actualizar()
     if (dt > DT_MAXIMO)
         dt = DT_MAXIMO;
 
-    if (nivelActual == nullptr)
+    if (nivelActual == nullptr || pausado)
         return;
 
     nivelActual->actualizar(dt, teclas);
+    sincronizarCamara();
 
     // Fin del nivel: se avisa una sola vez mediante la señal.
     if (!finalNotificado && nivelActual->haFinalizado())
@@ -101,9 +108,78 @@ void Juego::actualizar()
 
 void Juego::alFinalizarNivel(int numeroNivel)
 {
-    // Por ahora la pantalla queda en negro. Aquí se creará el nivel 2
-    // (conservando el historial del guardián) en el próximo bloque.
+    // Tras el fundido del nivel 1 comienza el nivel 2 (con la memoria del guardián).
+    if (numeroNivel == 1)
+    {
+        cargarNivel2();
+        return;
+    }
+
+    // Nivel 2 completado (vestigio recogido y pantalla en negro).
+    // PUNTO DE INTEGRACIÓN: aquí (o conectándose a la señal nivelFinalizado)
+    // se reproduce la cinemática final.
     setWindowTitle(windowTitle() + QString(" — Nivel %1 completado").arg(numeroNivel));
+}
+
+void Juego::establecerPausa(bool activa)
+{
+    if (nivelActual == nullptr || pausado == activa)
+        return;
+
+    pausado = activa;
+    nivelActual->mostrarPausa(pausado);
+    reiniciarTeclas();
+    reloj.restart();   // al reanudar no se acumula el tiempo en pausa
+    emit pausaCambiada(pausado);
+}
+
+bool Juego::estaPausado() const
+{
+    return pausado;
+}
+
+void Juego::cargarNivel2()
+{
+    // Antes de destruir el nivel 1 se guarda lo que aprendió su guardián.
+    if (const Nivel1 *nivel1 = dynamic_cast<const Nivel1 *>(nivelActual))
+        historialGuardian = nivel1->obtenerHistorialGuardian();
+
+    // El nivel anterior retira y libera todos sus ítems de la escena.
+    delete nivelActual;
+    nivelActual = nullptr;
+    pausado = false;
+
+    Nivel *nuevo = new Nivel2(escena, dificultad, historialGuardian);
+    try
+    {
+        nuevo->inicializar();
+    }
+    catch (const std::exception &error)
+    {
+        delete nuevo;
+        if (temporizador != nullptr)
+            temporizador->stop();
+        QMessageBox::critical(this, "Error al cargar el nivel 2", QString::fromUtf8(error.what()));
+        close();
+        return;
+    }
+
+    nivelActual = nuevo;
+    finalNotificado = false;
+    reiniciarTeclas();
+    sincronizarCamara();
+    reloj.restart();
+}
+
+void Juego::sincronizarCamara()
+{
+    if (nivelActual == nullptr)
+        return;
+
+    // En el nivel 1 el área es todo el mapa (960 x 640) y no cambia.
+    const QRectF area = nivelActual->obtenerAreaCamara();
+    if (vista->sceneRect() != area)
+        vista->setSceneRect(area);
 }
 
 void Juego::keyPressEvent(QKeyEvent *evento)
@@ -116,11 +192,37 @@ void Juego::keyPressEvent(QKeyEvent *evento)
         return;
     }
 
+    // Escape: pausa / reanuda.
+    if (evento->key() == Qt::Key_Escape)
+    {
+        establecerPausa(!pausado);
+        evento->accept();
+        return;
+    }
+
+    // En pausa solo se registra el estado de las teclas de movimiento.
+    if (pausado)
+    {
+        procesarTecla(evento->key(), true);
+        evento->accept();
+        return;
+    }
+
     // F1: muestra u oculta las colisiones (modo depuración).
     if (evento->key() == Qt::Key_F1)
     {
         if (nivelActual != nullptr)
             nivelActual->alternarDepuracion();
+        evento->accept();
+        return;
+    }
+
+    // F2: ATAJO TEMPORAL DE PRUEBA. Salta directamente al nivel 2 para
+    // ajustar sus físicas. Se quitará cuando estén los menús.
+    if (evento->key() == Qt::Key_F2)
+    {
+        if (nivelActual == nullptr || nivelActual->numeroNivel() != 2)
+            cargarNivel2();
         evento->accept();
         return;
     }
@@ -192,6 +294,9 @@ bool Juego::procesarTecla(int tecla, bool presionada)
         return true;
     case Qt::Key_D:
         teclas.derecha = presionada;
+        return true;
+    case Qt::Key_Space:
+        teclas.saltar = presionada;   // solo lo usa el nivel 2
         return true;
     default:
         return false;

@@ -31,6 +31,17 @@ const QString CARPETA_CAMINAR = ":/recursos/nivel1/guardian/caminar";
 const QString CARPETA_ATAQUE = ":/recursos/nivel1/guardian/ataque";
 const QString CARPETA_DANIO = ":/recursos/nivel1/guardian/danio_derrota";
 
+// ---- Modo lateral (nivel 2) ----------------------------------------------
+const QString CARPETA_MOVIMIENTO_LATERAL = ":/recursos/nivel2/guardian/movimiento";
+const QString CARPETA_ATAQUE_LATERAL = ":/recursos/nivel2/guardian/ataque";
+const QString CARPETA_DANIO_LATERAL = ":/recursos/nivel2/guardian/danio_derrota";
+constexpr double ALTURA_LATERAL = 100.0;          // fortalecido: más alto que en el nivel 1
+constexpr double ALTURA_PNG_REPOSO_LATERAL = 343.0;   // movimiento/f01 de pie, en el PNG
+constexpr int FOTOGRAMA_IMPACTO_LATERAL = 2;      // ataque f01_c03: el puño golpea el suelo
+constexpr double SEGUNDOS_REPOSO_LATERAL = 0.16;
+constexpr double DISTANCIA_ESQUIVA_LATERAL = 1.0; // se aparta en horizontal, alejándose
+constexpr double PROPORCION_ESPECIALES = 0.60;    // regla de aprendizaje del nivel 2
+
 QPointF normalizar(const QPointF &vector)
 {
     const double longitud = qSqrt(vector.x() * vector.x() + vector.y() * vector.y());
@@ -48,7 +59,10 @@ Guardian::Guardian(const ConfiguracionGuardian &configuracion, Dificultad dificu
       golpeAplicado(false),
       tiempoDesvio(0.0),
       tiempoPatrulla(0.0),
-      orientacion(0, 1)
+      orientacion(0, 1),
+      modoLateral(false),
+      arenaMinima(0.0),
+      arenaMaxima(0.0)
 {
     tamanioPies = QSizeF(34.0, 12.0);   // base más ancha que la de Robin
     cargarAnimaciones();
@@ -74,13 +88,17 @@ ConfiguracionGuardian Guardian::configuracionNivel1(Dificultad dificultad)
 
 ConfiguracionGuardian Guardian::configuracionFinal(Dificultad dificultad)
 {
-    switch (dificultad)
-    {
-    case Dificultad::Facil:   return {100, 10, 0.20, 2.5, 70.0, 260.0, 64.0};
-    case Dificultad::Normal:  return {150, 15, 0.45, 1.8, 85.0, 300.0, 64.0};
-    case Dificultad::Dificil: return {200, 20, 0.70, 1.2, 100.0, 340.0, 64.0};
-    }
-    return {150, 15, 0.45, 1.8, 85.0, 300.0, 64.0};
+    // Vida, daño, esquiva e intervalo vienen de la tabla central (dificultad.h).
+    // Rapidez, detección y rango de ataque son propios de la arena lateral.
+    const ParametrosDificultad parametros = parametrosDificultad(dificultad);
+    double rapidezGuardian = 85.0;
+    if (dificultad == Dificultad::Facil)
+        rapidezGuardian = 70.0;
+    else if (dificultad == Dificultad::Dificil)
+        rapidezGuardian = 100.0;
+
+    return {parametros.vidaGuardian, parametros.danioGuardian, parametros.esquivaGuardian,
+            parametros.intervaloAtaqueGuardian, rapidezGuardian, 420.0, 70.0};
 }
 
 void Guardian::cargarAnimaciones()
@@ -165,7 +183,8 @@ void Guardian::razonar()
     const double distanciaAlInicio = QLineF(posicion, puntoInicial).length();
 
     // Demasiado lejos de su territorio: regresa aunque vea a Robin.
-    if (distanciaAlInicio > RADIO_TERRITORIO)
+    // (En el nivel 2 su territorio es la arena y nunca sale de ella.)
+    if (!modoLateral && distanciaAlInicio > RADIO_TERRITORIO)
     {
         cambiarEstado(EstadoGuardian::Regresar);
         return;
@@ -231,6 +250,11 @@ void Guardian::actuar(double dt)
             velocidad = QPointF(0, 0);   // espera su turno de atacar
             orientacion = percepcion.direccionARobin;
         }
+        else if (modoLateral)
+        {
+            // En la arena solo avanza en horizontal hacia Robin.
+            moverHacia(QPointF(percepcion.direccionARobin.x() >= 0.0 ? 1.0 : -1.0, 0.0), 1.0);
+        }
         else
         {
             // Si un obstáculo lo frenó, sigue el desvío elegido por el nivel.
@@ -239,13 +263,16 @@ void Guardian::actuar(double dt)
         break;
 
     case EstadoGuardian::Regresar:
-        moverHacia(tiempoDesvio > 0.0 ? direccionDesvio : normalizar(puntoInicial - posicion), 0.9);
+        if (modoLateral)
+            moverHacia(QPointF(puntoInicial.x() >= posicion.x() ? 1.0 : -1.0, 0.0), 0.9);
+        else
+            moverHacia(tiempoDesvio > 0.0 ? direccionDesvio : normalizar(puntoInicial - posicion), 0.9);
         break;
 
     case EstadoGuardian::Atacar:
         velocidad = QPointF(0, 0);
         orientacion = percepcion.direccionARobin;
-        if (tiempoEstado >= duracion(ataqueAbajo))
+        if (tiempoEstado >= duracion(modoLateral ? ataqueLateral : ataqueAbajo))
         {
             enfriamientoAtaque = configuracion.intervaloAtaque;
             cambiarEstado(EstadoGuardian::Perseguir);
@@ -273,15 +300,21 @@ void Guardian::actuar(double dt)
 void Guardian::actualizar(double dt)
 {
     actuar(dt);
+    if (modoLateral)
+        velocidad.setY(0.0);   // siempre sobre el suelo de la arena
     desplazar(dt);
+    if (modoLateral)
+        posicion.setX(qBound(arenaMinima, posicion.x(), arenaMaxima));
     seleccionarAnimacion();
 
     // Quieto (esperando) no avanza el ciclo de pasos; la derrota se queda
     // en su último fotograma (montón de piedras).
     const bool quieto = estado == EstadoGuardian::Perseguir
                         && velocidad.x() == 0.0 && velocidad.y() == 0.0;
+    const Animacion &animacionDerrota = modoLateral ? derrotaLateral : derrota;
     const bool derrotaTerminada = estado == EstadoGuardian::Derrotado
-                                  && tiempoEstado >= duracion(derrota) - derrota.segundosPorFotograma;
+                                  && tiempoEstado >= duracion(animacionDerrota)
+                                                         - animacionDerrota.segundosPorFotograma;
     if (!quieto && !derrotaTerminada)
         avanzarAnimacion(dt);
 
@@ -293,7 +326,8 @@ bool Guardian::golpeEnEsteMomento()
     if (estado != EstadoGuardian::Atacar || golpeAplicado)
         return false;
 
-    if (tiempoEstado >= FOTOGRAMA_IMPACTO * SEGUNDOS_ATAQUE)
+    const int fotogramaImpacto = modoLateral ? FOTOGRAMA_IMPACTO_LATERAL : FOTOGRAMA_IMPACTO;
+    if (tiempoEstado >= fotogramaImpacto * SEGUNDOS_ATAQUE)
     {
         golpeAplicado = true;
         return true;
@@ -312,11 +346,25 @@ bool Guardian::recibirAtaque(TipoAtaque tipo, int danio)
 
     if (esquiva)
     {
-        // Salto lateral, perpendicular a la dirección de Robin.
-        const QPointF perpendicular(-percepcion.direccionARobin.y(),
-                                    percepcion.direccionARobin.x());
-        direccionEsquiva = QRandomGenerator::global()->bounded(2) == 0 ? perpendicular
-                                                                       : -perpendicular;
+        if (modoLateral)
+        {
+            // En vista lateral se aparta hacia atrás, alejándose de Robin.
+            direccionEsquiva = QPointF(percepcion.direccionARobin.x() >= 0.0
+                                           ? -DISTANCIA_ESQUIVA_LATERAL
+                                           : DISTANCIA_ESQUIVA_LATERAL,
+                                       0.0);
+            // Con prioridad de contraataque, responde en cuanto termina la esquiva.
+            if (obtenerPrioridad() == Prioridad::Contraataque)
+                enfriamientoAtaque = std::min(enfriamientoAtaque, CONTRAATAQUE);
+        }
+        else
+        {
+            // Salto lateral, perpendicular a la dirección de Robin.
+            const QPointF perpendicular(-percepcion.direccionARobin.y(),
+                                        percepcion.direccionARobin.x());
+            direccionEsquiva = QRandomGenerator::global()->bounded(2) == 0 ? perpendicular
+                                                                           : -perpendicular;
+        }
         cambiarEstado(EstadoGuardian::Esquivar);
         return false;
     }
@@ -333,8 +381,14 @@ bool Guardian::recibirAtaque(TipoAtaque tipo, int danio)
 
     cambiarEstado(EstadoGuardian::Herido);
 
+    if (modoLateral)
+    {
+        // Nivel 2: con prioridad de contraataque responde enseguida al golpe.
+        if (obtenerPrioridad() == Prioridad::Contraataque)
+            enfriamientoAtaque = std::min(enfriamientoAtaque, CONTRAATAQUE);
+    }
     // Si Robin abusa del ataque básico, el guardián aprende a contraatacar.
-    if (tipo == TipoAtaque::Normal && predominanNormales())
+    else if (tipo == TipoAtaque::Normal && predominanNormales())
         enfriamientoAtaque = std::min(enfriamientoAtaque, CONTRAATAQUE);
 
     return true;
@@ -376,6 +430,13 @@ bool Guardian::predominanNormales() const
 
 double Guardian::probabilidadEsquivar(TipoAtaque tipo) const
 {
+    // Nivel 2: la probabilidad base de la dificultad se conserva siempre.
+    // Lo aprendido cambia la respuesta (ver obtenerPrioridad):
+    //   Esquiva      -> tras esquivar se aparta y espera su intervalo normal.
+    //   Contraataque -> tras esquivar o recibir un golpe responde enseguida.
+    if (modoLateral)
+        return configuracion.probabilidadEsquiva;
+
     // La probabilidad base de la dificultad no cambia. Lo aprendido decide
     // ante qué tipo de ataque está preparado: frente al ataque que Robin usa
     // con más frecuencia esquiva con la probabilidad completa; frente al
@@ -386,8 +447,31 @@ double Guardian::probabilidadEsquivar(TipoAtaque tipo) const
                      : configuracion.probabilidadEsquiva * FACTOR_NO_PREPARADO;
 }
 
+Guardian::Prioridad Guardian::obtenerPrioridad() const
+{
+    // Regla del nivel 2: si al menos el 60 % de los ataques registrados
+    // (incluidos los del nivel 1) fueron especiales, prioriza la esquiva.
+    const int total = historial.ataquesNormalesRecibidos + historial.ataquesEspecialesRecibidos;
+    if (total > 0 && historial.ataquesEspecialesRecibidos >= PROPORCION_ESPECIALES * total)
+        return Prioridad::Esquiva;
+    return Prioridad::Contraataque;
+}
+
+void Guardian::establecerHistorial(const HistorialGuardian &historialPrevio)
+{
+    historial = historialPrevio;
+}
+
 QString Guardian::describirAprendizaje() const
 {
+    if (modoLateral)
+    {
+        return QString("Recuerda %1 ataques directos y %2 Hana Hana: prioriza %3.")
+            .arg(historial.ataquesNormalesRecibidos)
+            .arg(historial.ataquesEspecialesRecibidos)
+            .arg(obtenerPrioridad() == Prioridad::Esquiva ? "esquivar" : "contraatacar");
+    }
+
     QString preparado = "nada en particular";
     if (predominanEspeciales())
         preparado = "la Hana Hana no Mi";
@@ -470,6 +554,12 @@ double Guardian::duracion(const Animacion &animacion) const
 
 void Guardian::seleccionarAnimacion()
 {
+    if (modoLateral)
+    {
+        seleccionarAnimacionLateral();
+        return;
+    }
+
     if (estado == EstadoGuardian::Derrotado)
     {
         reproducirAnimacion(&derrota, false);
@@ -493,4 +583,67 @@ void Guardian::seleccionarAnimacion()
         reproducirAnimacion(atacando ? &ataqueArriba : &caminarArriba, false);
     else
         reproducirAnimacion(atacando ? &ataqueAbajo : &caminarAbajo, false);
+}
+
+// ===========================================================================
+// Modo lateral (nivel 2)
+// ===========================================================================
+
+void Guardian::activarModoLateral(double xMinimo, double xMaximo)
+{
+    // Un factor común para todas las filas (mismos lienzos 400x396): el
+    // guardián de pie mide ALTURA_LATERAL px y las demás poses conservan su
+    // proporción.
+    const double factor = ALTURA_LATERAL / ALTURA_PNG_REPOSO_LATERAL;
+    reposoLateral = cargarAnimacionEscalada(rutasDeFila(CARPETA_MOVIMIENTO_LATERAL, 1, 1, 6),
+                                            factor, SEGUNDOS_REPOSO_LATERAL, MODO_ESCALADO, false);
+    caminarLateral = cargarAnimacionEscalada(rutasDeFila(CARPETA_MOVIMIENTO_LATERAL, 2, 1, 6),
+                                             factor, SEGUNDOS_CAMINAR, MODO_ESCALADO, false);
+    ataqueLateral = cargarAnimacionEscalada(rutasDeFila(CARPETA_ATAQUE_LATERAL, 1, 1, 6),
+                                            factor, SEGUNDOS_ATAQUE, MODO_ESCALADO, false);
+    // danio_derrota f01: c03-c05 muestran el golpe (sale grava del pecho).
+    heridoLateral = cargarAnimacionEscalada(rutasDeFila(CARPETA_DANIO_LATERAL, 1, 3, 5),
+                                            factor, SEGUNDOS_HERIDO, MODO_ESCALADO, false);
+    // danio_derrota f02 va de las piedras al guardián de pie: para el
+    // derrumbe se reproduce al revés (c06 -> c01).
+    std::vector<QString> rutasDerrota = rutasDeFila(CARPETA_DANIO_LATERAL, 2, 1, 6);
+    std::reverse(rutasDerrota.begin(), rutasDerrota.end());
+    derrotaLateral = cargarAnimacionEscalada(rutasDerrota, factor, SEGUNDOS_DERROTA,
+                                             MODO_ESCALADO, false);
+
+    modoLateral = true;
+    arenaMinima = std::min(xMinimo, xMaximo);
+    arenaMaxima = std::max(xMinimo, xMaximo);
+    orientacion = QPointF(-1.0, 0.0);
+    tamanioPies = QSizeF(40.0, 12.0);
+
+    QSizeF tamanioMaximo = reposoLateral.tamanioMaximo;
+    tamanioMaximo = tamanioMaximo.expandedTo(caminarLateral.tamanioMaximo);
+    establecerTamanio(tamanioMaximo);
+    seleccionarAnimacion();
+}
+
+void Guardian::seleccionarAnimacionLateral()
+{
+    // Los dibujos de perfil miran a la izquierda: se reflejan hacia la derecha.
+    const bool derecha = orientacion.x() > 0.0;
+
+    switch (estado)
+    {
+    case EstadoGuardian::Derrotado:
+        reproducirAnimacion(&derrotaLateral, false);
+        return;
+    case EstadoGuardian::Herido:
+        reproducirAnimacion(&heridoLateral, derecha);
+        return;
+    case EstadoGuardian::Atacar:
+        reproducirAnimacion(&ataqueLateral, derecha);
+        return;
+    default:
+        break;
+    }
+
+    const bool enMovimiento = qAbs(velocidad.x()) > 1.0;
+    reproducirAnimacion(enMovimiento ? &caminarLateral : &reposoLateral,
+                        enMovimiento && derecha);
 }

@@ -1,10 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
 <RCC>
   <qresource prefix="/">
-    <!-- mapa de Tiled del nivel 1 -->
     <file>nivel1_verificado.tmj</file>
-    <!-- recursos/interfaz/elementos -->
+    <file>nivel2.tmj</file>
+    <file>mapas/Bloques_nivel2.tsx</file>
     <file>recursos/interfaz/elementos/hoja.png</file>
-    <!-- recursos/interfaz/retratos -->
     <file>recursos/interfaz/retratos/f01_c01.png</file>
     <file>recursos/interfaz/retratos/f01_c02.png</file>
     <file>recursos/interfaz/retratos/f01_c03.png</file>
@@ -15,21 +15,18 @@
     <file>recursos/interfaz/retratos/f01_c08.png</file>
     <file>recursos/interfaz/retratos/f01_c09.png</file>
     <file>recursos/interfaz/retratos/f01_c10.png</file>
-    <!-- recursos/nivel1/efectos/hana_ataque -->
     <file>recursos/nivel1/efectos/hana_ataque/f01_c01.png</file>
     <file>recursos/nivel1/efectos/hana_ataque/f01_c02.png</file>
     <file>recursos/nivel1/efectos/hana_ataque/f01_c03.png</file>
     <file>recursos/nivel1/efectos/hana_ataque/f01_c04.png</file>
     <file>recursos/nivel1/efectos/hana_ataque/f01_c05.png</file>
     <file>recursos/nivel1/efectos/hana_ataque/f01_c06.png</file>
-    <!-- recursos/nivel1/efectos/hana_interaccion -->
     <file>recursos/nivel1/efectos/hana_interaccion/f01_c01.png</file>
     <file>recursos/nivel1/efectos/hana_interaccion/f01_c02.png</file>
     <file>recursos/nivel1/efectos/hana_interaccion/f01_c03.png</file>
     <file>recursos/nivel1/efectos/hana_interaccion/f02_c01.png</file>
     <file>recursos/nivel1/efectos/hana_interaccion/f02_c02.png</file>
     <file>recursos/nivel1/efectos/hana_interaccion/f02_c03.png</file>
-    <!-- recursos/nivel1/escenario/decoracion -->
     <file>recursos/nivel1/escenario/decoracion/f01_c01.png</file>
     <file>recursos/nivel1/escenario/decoracion/f01_c02.png</file>
     <file>recursos/nivel1/escenario/decoracion/f01_c03.png</file>
@@ -46,7 +43,6 @@
     <file>recursos/nivel1/escenario/decoracion/f04_c02.png</file>
     <file>recursos/nivel1/escenario/decoracion/f04_c03.png</file>
     <file>recursos/nivel1/escenario/decoracion/f04_c04.png</file>
-    <!-- recursos/nivel1/escenario/estructuras -->
     <file>recursos/nivel1/escenario/estructuras/base_piedra.png</file>
     <file>recursos/nivel1/escenario/estructuras/borde_elevado_1.png</file>
     <file>recursos/nivel1/escenario/estructuras/borde_elevado_2.png</file>
@@ -70,7 +66,6 @@
     <file>recursos/nivel1/escenario/estructuras/terraza_circular_1.png</file>
     <file>recursos/nivel1/escenario/estructuras/terraza_circular_2.png</file>
     <file>recursos/nivel1/escenario/estructuras/terraza_circular_3.png</file>
-    <!-- recursos/nivel1/escenario/terreno_transiciones -->
     <file>recursos/nivel1/escenario/terreno_transiciones/borde_derecho_2_f03_c07.png</file>
     <file>recursos/nivel1/escenario/terreno_transiciones/borde_derecho_f02_c03.png</file>
     <file>recursos/nivel1/escenario/terreno_transiciones/borde_izquierdo_f03_c04.png</file>
@@ -133,7 +128,6 @@
     <file>recursos/nivel1/escenario/terreno_transiciones/transicion_inferior.png</file>
     <file>recursos/nivel1/escenario/terreno_transiciones/transicion_izquierdo.png</file>
     <file>recursos/nivel1/escenario/terreno_transiciones/transicion_superior.png</file>
-    <!-- recursos/nivel1/guardian/ataque -->
     <file>recursos/nivel1/guardian/ataque/f01_c01.png</file>
     <file>recursos/nivel1/guardian/ataque/f01_c02.png</file>
     <file>recursos/nivel1/guardian/ataque/f01_c03.png</file>
@@ -158,7 +152,6 @@
     <file>recursos/nivel1/guardian/ataque/f04_c04.png</file>
     <file>recursos/nivel1/guardian/ataque/f04_c05.png</file>
     <file>recursos/nivel1/guardian/ataque/f04_c06.png</file>
-    <!-- recursos/nivel1/guardian/caminar -->
     <file>recursos/nivel1/guardian/caminar/f01_c01.png</file>
     <file>recursos/nivel1/guardian/caminar/f01_c02.png</file>
     <file>recursos/nivel1/guardian/caminar/f01_c03.png</file>
@@ -175,7 +168,6 @@
     <file>recursos/nivel1/guardian/caminar/f04_c02.png</file>
     <file>recursos/nivel1/guardian/caminar/f04_c03.png</file>
     <file>recursos/nivel1/guardian/caminar/f04_c04.png</file>
-    <!-- recursos/nivel1/guardian/danio_derrota -->
     <file>recursos/nivel1/guardian/danio_derrota/f01_c01.png</file>
     <file>recursos/nivel1/guardian/danio_derrota/f01_c02.png</file>
     <file>recursos/nivel1/guardian/danio_derrota/f01_c03.png</file>
@@ -188,7 +180,6 @@
     <file>recursos/nivel1/guardian/danio_derrota/f02_c04.png</file>
     <file>recursos/nivel1/guardian/danio_derrota/f02_c05.png</file>
     <file>recursos/nivel1/guardian/danio_derrota/f02_c06.png</file>
-    <!-- recursos/nivel1/objetos/pilares -->
     <file>recursos/nivel1/objetos/pilares/f01_c01.png</file>
     <file>recursos/nivel1/objetos/pilares/f01_c02.png</file>
     <file>recursos/nivel1/objetos/pilares/f01_c03.png</file>
@@ -197,22 +188,18 @@
     <file>recursos/nivel1/objetos/pilares/f02_c02.png</file>
     <file>recursos/nivel1/objetos/pilares/f02_c03.png</file>
     <file>recursos/nivel1/objetos/pilares/f02_c04.png</file>
-    <!-- recursos/nivel1/objetos/puerta -->
     <file>recursos/nivel1/objetos/puerta/f01_c01.png</file>
     <file>recursos/nivel1/objetos/puerta/f01_c02.png</file>
     <file>recursos/nivel1/objetos/puerta/f01_c03.png</file>
     <file>recursos/nivel1/objetos/puerta/f01_c04.png</file>
-    <!-- recursos/nivel1/objetos/tablillas -->
     <file>recursos/nivel1/objetos/tablillas/f01_c01.png</file>
     <file>recursos/nivel1/objetos/tablillas/f01_c02.png</file>
     <file>recursos/nivel1/objetos/tablillas/f01_c03.png</file>
     <file>recursos/nivel1/objetos/tablillas/f01_c04.png</file>
-    <!-- recursos/nivel1/objetos/vestigio -->
     <file>recursos/nivel1/objetos/vestigio/f01_c01.png</file>
     <file>recursos/nivel1/objetos/vestigio/f01_c02.png</file>
     <file>recursos/nivel1/objetos/vestigio/f01_c03.png</file>
     <file>recursos/nivel1/objetos/vestigio/f01_c04.png</file>
-    <!-- recursos/nivel1/robin/ataque -->
     <file>recursos/nivel1/robin/ataque/f01_c01.png</file>
     <file>recursos/nivel1/robin/ataque/f01_c02.png</file>
     <file>recursos/nivel1/robin/ataque/f01_c03.png</file>
@@ -229,7 +216,6 @@
     <file>recursos/nivel1/robin/ataque/f04_c02.png</file>
     <file>recursos/nivel1/robin/ataque/f04_c03.png</file>
     <file>recursos/nivel1/robin/ataque/f04_c04.png</file>
-    <!-- recursos/nivel1/robin/caminar -->
     <file>recursos/nivel1/robin/caminar/f01_c01.png</file>
     <file>recursos/nivel1/robin/caminar/f01_c02.png</file>
     <file>recursos/nivel1/robin/caminar/f01_c03.png</file>
@@ -250,12 +236,10 @@
     <file>recursos/nivel1/robin/caminar/f05_c02.png</file>
     <file>recursos/nivel1/robin/caminar/f05_c03.png</file>
     <file>recursos/nivel1/robin/caminar/f05_c04.png</file>
-    <!-- recursos/nivel1/robin/caminar_arriba -->
     <file>recursos/nivel1/robin/caminar_arriba/f01_c01.png</file>
     <file>recursos/nivel1/robin/caminar_arriba/f01_c02.png</file>
     <file>recursos/nivel1/robin/caminar_arriba/f01_c03.png</file>
     <file>recursos/nivel1/robin/caminar_arriba/f01_c04.png</file>
-    <!-- recursos/nivel1/robin/danio_derrota -->
     <file>recursos/nivel1/robin/danio_derrota/f01.png</file>
     <file>recursos/nivel1/robin/danio_derrota/f02.png</file>
     <file>recursos/nivel1/robin/danio_derrota/f03.png</file>
@@ -263,7 +247,6 @@
     <file>recursos/nivel1/robin/danio_derrota/f05.png</file>
     <file>recursos/nivel1/robin/danio_derrota/f06.png</file>
     <file>recursos/nivel1/robin/danio_derrota/f07.png</file>
-    <!-- recursos/nivel1/robin/especial -->
     <file>recursos/nivel1/robin/especial/f01_c01.png</file>
     <file>recursos/nivel1/robin/especial/f01_c02.png</file>
     <file>recursos/nivel1/robin/especial/f01_c03.png</file>
@@ -271,37 +254,31 @@
     <file>recursos/nivel1/robin/especial/f01_c05.png</file>
     <file>recursos/nivel1/robin/especial/f01_c06.png</file>
     <file>recursos/nivel1/robin/especial/f01_c07.png</file>
-    <!-- recursos/nivel1/robin/inspeccion -->
     <file>recursos/nivel1/robin/inspeccion/f01.png</file>
     <file>recursos/nivel1/robin/inspeccion/f02.png</file>
     <file>recursos/nivel1/robin/inspeccion/f03.png</file>
     <file>recursos/nivel1/robin/inspeccion/f04.png</file>
     <file>recursos/nivel1/robin/inspeccion/f05.png</file>
     <file>recursos/nivel1/robin/inspeccion/f06.png</file>
-    <!-- recursos/nivel1/robin/reposo -->
     <file>recursos/nivel1/robin/reposo/f01_c01.png</file>
     <file>recursos/nivel1/robin/reposo/f02_c01.png</file>
     <file>recursos/nivel1/robin/reposo/f03_c01.png</file>
     <file>recursos/nivel1/robin/reposo/f04_c01.png</file>
-    <!-- recursos/nivel2/acertijo/objetos -->
     <file>recursos/nivel2/acertijo/objetos/f01_c01.png</file>
     <file>recursos/nivel2/acertijo/objetos/f01_c02.png</file>
     <file>recursos/nivel2/acertijo/objetos/f01_c03.png</file>
-    <!-- recursos/nivel2/acertijo/vestigio -->
     <file>recursos/nivel2/acertijo/vestigio/f01_c01.png</file>
     <file>recursos/nivel2/acertijo/vestigio/f01_c02.png</file>
     <file>recursos/nivel2/acertijo/vestigio/f01_c03.png</file>
     <file>recursos/nivel2/acertijo/vestigio/f01_c04.png</file>
     <file>recursos/nivel2/acertijo/vestigio/f01_c05.png</file>
     <file>recursos/nivel2/acertijo/vestigio/f01_c06.png</file>
-    <!-- recursos/nivel2/efectos/hana_ataque -->
     <file>recursos/nivel2/efectos/hana_ataque/f01_c01.png</file>
     <file>recursos/nivel2/efectos/hana_ataque/f01_c02.png</file>
     <file>recursos/nivel2/efectos/hana_ataque/f01_c03.png</file>
     <file>recursos/nivel2/efectos/hana_ataque/f01_c04.png</file>
     <file>recursos/nivel2/efectos/hana_ataque/f01_c05.png</file>
     <file>recursos/nivel2/efectos/hana_ataque/f01_c06.png</file>
-    <!-- recursos/nivel2/efectos/rocas -->
     <file>recursos/nivel2/efectos/rocas/f01_c01.png</file>
     <file>recursos/nivel2/efectos/rocas/f01_c02.png</file>
     <file>recursos/nivel2/efectos/rocas/f01_c03.png</file>
@@ -314,11 +291,8 @@
     <file>recursos/nivel2/efectos/rocas/f02_c04.png</file>
     <file>recursos/nivel2/efectos/rocas/f02_c05.png</file>
     <file>recursos/nivel2/efectos/rocas/f02_c06.png</file>
-    <!-- recursos/nivel2/escenario/fondo -->
     <file>recursos/nivel2/escenario/fondo/montanas.png</file>
-    <!-- recursos/nivel2/escenario/plataformas -->
     <file>recursos/nivel2/escenario/plataformas/hoja.png</file>
-    <!-- recursos/nivel2/guardian/ataque -->
     <file>recursos/nivel2/guardian/ataque/f01_c01.png</file>
     <file>recursos/nivel2/guardian/ataque/f01_c02.png</file>
     <file>recursos/nivel2/guardian/ataque/f01_c03.png</file>
@@ -331,7 +305,6 @@
     <file>recursos/nivel2/guardian/ataque/f02_c04.png</file>
     <file>recursos/nivel2/guardian/ataque/f02_c05.png</file>
     <file>recursos/nivel2/guardian/ataque/f02_c06.png</file>
-    <!-- recursos/nivel2/guardian/danio_derrota -->
     <file>recursos/nivel2/guardian/danio_derrota/f01_c01.png</file>
     <file>recursos/nivel2/guardian/danio_derrota/f01_c02.png</file>
     <file>recursos/nivel2/guardian/danio_derrota/f01_c03.png</file>
@@ -344,7 +317,6 @@
     <file>recursos/nivel2/guardian/danio_derrota/f02_c04.png</file>
     <file>recursos/nivel2/guardian/danio_derrota/f02_c05.png</file>
     <file>recursos/nivel2/guardian/danio_derrota/f02_c06.png</file>
-    <!-- recursos/nivel2/guardian/movimiento -->
     <file>recursos/nivel2/guardian/movimiento/f01_c01.png</file>
     <file>recursos/nivel2/guardian/movimiento/f01_c02.png</file>
     <file>recursos/nivel2/guardian/movimiento/f01_c03.png</file>
@@ -363,12 +335,10 @@
     <file>recursos/nivel2/guardian/movimiento/f03_c04.png</file>
     <file>recursos/nivel2/guardian/movimiento/f03_c05.png</file>
     <file>recursos/nivel2/guardian/movimiento/f03_c06.png</file>
-    <!-- recursos/nivel2/obstaculos/rocas -->
     <file>recursos/nivel2/obstaculos/rocas/f01_c01.png</file>
     <file>recursos/nivel2/obstaculos/rocas/f01_c02.png</file>
     <file>recursos/nivel2/obstaculos/rocas/f01_c03.png</file>
     <file>recursos/nivel2/obstaculos/rocas/f01_c04.png</file>
-    <!-- recursos/nivel2/robin/combate -->
     <file>recursos/nivel2/robin/combate/f01_c01.png</file>
     <file>recursos/nivel2/robin/combate/f01_c02.png</file>
     <file>recursos/nivel2/robin/combate/f01_c03.png</file>
@@ -393,7 +363,6 @@
     <file>recursos/nivel2/robin/combate/f04_c04.png</file>
     <file>recursos/nivel2/robin/combate/f04_c05.png</file>
     <file>recursos/nivel2/robin/combate/f04_c06.png</file>
-    <!-- recursos/nivel2/robin/movimiento -->
     <file>recursos/nivel2/robin/movimiento/f01_c01.png</file>
     <file>recursos/nivel2/robin/movimiento/f01_c02.png</file>
     <file>recursos/nivel2/robin/movimiento/f01_c03.png</file>
@@ -406,12 +375,95 @@
     <file>recursos/nivel2/robin/movimiento/f02_c04.png</file>
     <file>recursos/nivel2/robin/movimiento/f02_c05.png</file>
     <file>recursos/nivel2/robin/movimiento/f02_c06.png</file>
-    <!-- recursos/nivel2/robin/salto -->
     <file>recursos/nivel2/robin/salto/f01_c01.png</file>
     <file>recursos/nivel2/robin/salto/f01_c02.png</file>
     <file>recursos/nivel2/robin/salto/f01_c03.png</file>
     <file>recursos/nivel2/robin/salto/f01_c04.png</file>
     <file>recursos/nivel2/robin/salto/f01_c05.png</file>
     <file>recursos/nivel2/robin/salto/f01_c06.png</file>
+    <file>recursos/nivel2/escenario/plataformas/borde_izquierdo.png</file>
+    <file>recursos/nivel2/escenario/plataformas/suelo_musgo.png</file>
+    <file>recursos/nivel2/escenario/plataformas/borde_derecho.png</file>
+    <file>recursos/nivel2/escenario/plataformas/movil_cuerda.png</file>
+    <file>recursos/nivel2/escenario/plataformas/saliente_izquierdo.png</file>
+    <file>recursos/nivel2/escenario/plataformas/saliente_derecho.png</file>
+    <file>recursos/nivel2/escenario/plataformas/suelo_largo.png</file>
+    <file>recursos/nivel2/escenario/muros/bloque_vertical.png</file>
+    <file>recursos/nivel2/escenario/muros/friso.png</file>
+    <file>recursos/nivel2/escenario/plataformas/escalera_baja.png</file>
+    <file>recursos/nivel2/escenario/plataformas/escalera_sube.png</file>
+    <file>recursos/nivel2/escenario/decoracion/enredadera_1.png</file>
+    <file>recursos/nivel2/escenario/decoracion/enredadera_2.png</file>
+    <file>recursos/nivel2/escenario/decoracion/raices.png</file>
+    <file>recursos/nivel2/escenario/decoracion/enredadera_larga.png</file>
+    <file>recursos/nivel2/escenario/decoracion/escalera_madera.png</file>
+    <file>recursos/nivel2/escenario/decoracion/farol_ruina.png</file>
+    <file>recursos/nivel2/escenario/muros/muro_grabado.png</file>
+    <file>recursos/nivel2/escenario/plataformas/soporte_piedra.png</file>
+    <file>recursos/nivel2/escenario/muros/relieve_1.png</file>
+    <file>recursos/nivel2/escenario/muros/relieve_2.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_01_01.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_01_02.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_01_03.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_01_04.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_01_05.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_01_06.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_01_07.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_02_01.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_02_02.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_02_03.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_02_04.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_02_05.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_02_06.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_02_07.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_03_01.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_03_02.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_03_03.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_03_04.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_03_05.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_03_06.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_03_07.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_03_08.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_04_01.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_04_02.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_04_03.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_04_04.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_04_05.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_04_06.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_04_07.png</file>
+    <file>recursos/nivel2/escenario/bloques/piedra_04_08.png</file>
+    <file>recursos/nivel2/escenario/plataformas/movil_musgo_1.png</file>
+    <file>recursos/nivel2/escenario/plataformas/movil_musgo_2.png</file>
+    <file>recursos/nivel2/escenario/plataformas/movil_musgo_3.png</file>
+    <file>recursos/nivel2/escenario/decoracion/escombros_1.png</file>
+    <file>recursos/nivel2/escenario/decoracion/columna_rota.png</file>
+    <file>recursos/nivel2/escenario/decoracion/piedra_planta.png</file>
+    <file>recursos/nivel2/escenario/decoracion/estela.png</file>
+    <file>recursos/nivel2/escenario/decoracion/estatua.png</file>
+    <file>recursos/nivel2/escenario/decoracion/ruina_escalonada.png</file>
+    <file>recursos/nivel2/escenario/decoracion/columna_1.png</file>
+    <file>recursos/nivel2/escenario/decoracion/columna_2.png</file>
+    <file>recursos/nivel2/escenario/decoracion/columna_3.png</file>
+    <file>recursos/nivel2/escenario/decoracion/arco.png</file>
+    <file>recursos/nivel2/escenario/decoracion/antorcha_pared.png</file>
+    <file>recursos/nivel2/escenario/decoracion/antorcha_pedestal.png</file>
+    <file>recursos/nivel2/escenario/decoracion/vegetacion_raices.png</file>
+    <file>recursos/nivel2/escenario/decoracion/arco_fragmento.png</file>
+    <file>recursos/nivel2/escenario/decoracion/arco_esquina.png</file>
+    <file>recursos/nivel2/escenario/decoracion/columna_alta.png</file>
+    <file>recursos/nivel2/escenario/decoracion/columna_enredadera.png</file>
+    <file>recursos/nivel2/escenario/decoracion/columnas_dobles.png</file>
+    <file>recursos/nivel2/escenario/decoracion/escombros_musgo.png</file>
+    <file>recursos/nivel2/escenario/fondo/ruinas_cascadas.png</file>
+    <file>recursos/nivel2/escenario/santuario/altar.png</file>
+    <file>recursos/nivel2/escenario/santuario/idolo.png</file>
+    <file>recursos/nivel2/escenario/santuario/estandarte.png</file>
+    <file>recursos/nivel2/escenario/bloques/base_1_1.png</file>
+    <file>recursos/nivel2/escenario/bloques/base_1_2.png</file>
+    <file>recursos/nivel2/escenario/bloques/base_1_3.png</file>
+    <file>recursos/nivel2/escenario/bloques/base_2_1.png</file>
+    <file>recursos/nivel2/escenario/bloques/base_2_2.png</file>
+    <file>recursos/nivel2/escenario/bloques/base_2_3.png</file>
+    <file>recursos/nivel2/escenario/fondo/templo_subterraneo.png</file>
   </qresource>
 </RCC>
