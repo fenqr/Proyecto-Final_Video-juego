@@ -50,6 +50,15 @@ struct ObjetoMapa
     bool volteadoVertical = false;
 };
 
+// Fotogramas de un objeto o efecto colocados sobre un lienzo común, para que
+// al animarse no cambien de tamaño ni de posición.
+struct FotogramasNormalizados
+{
+    std::vector<QPixmap> fotogramas;   // todos del mismo tamaño
+    QPointF anclaBase;                 // centro de la base visible, en coordenadas del lienzo
+    QPointF anclaCentro;               // centro de la zona visible, en coordenadas del lienzo
+};
+
 // Capas de dibujo (valores de setZValue).
 // Personajes y objetos elevados usan como Z la coordenada y de su base
 // (entre 0 y la altura de la escena), así que quedan entre SUPERFICIE y PRIMER_PLANO.
@@ -89,6 +98,11 @@ public:
     // Acción puntual del jugador (E o K). Cada nivel decide qué hacer.
     virtual void procesarAccion(Accion accion);
 
+    // true cuando el nivel terminó (tras su escena final). Juego lo consulta
+    // y emite la señal nivelFinalizado(numeroNivel()).
+    virtual bool haFinalizado() const;
+    virtual int numeroNivel() const;
+
     QRectF obtenerLimites() const;
 
 protected:
@@ -110,15 +124,39 @@ protected:
 
     // Prepara otra imagen (por ejemplo, otro fotograma) para que ocupe exactamente
     // el mismo lugar que un objeto del mapa: mismo tamaño y mismo volteo.
-    QPixmap prepararImagenParaObjeto(const QString &ruta, const ObjetoMapa &objeto);
+    // alinearPorContorno = true: la base del dibujo nuevo se hace coincidir con
+    // la del original usando su contorno oscuro (útil cuando el objeto está
+    // dibujado en otra altura dentro de su PNG, como los pilares encendidos).
+    QPixmap prepararImagenParaObjeto(const QString &ruta, const ObjetoMapa &objeto,
+                                     bool alinearPorContorno = false);
 
     // Elimina las colisiones cuyo contorno queda dentro de la zona indicada
-    // (por ejemplo, la de una puerta). Devuelve cuántas se eliminaron.
-    int eliminarColisionesDentroDe(const QRectF &zona);
+    // (por ejemplo, la de una puerta). Devuelve el rectángulo que ocupaban
+    // (vacío si no había ninguna).
+    QRectF eliminarColisionesDentroDe(const QRectF &zona);
 
     // Fija la profundidad de un objeto del mapa por su id de Tiled. Sirve para
     // corregir desde el código solapamientos de perspectiva sin editar el mapa.
     void fijarProfundidadObjeto(int idTiled, double profundidad);
+
+    // Normaliza una animación por sus límites alfa:
+    //   igualarCadaFotograma = true : cada fotograma se escala para que su
+    //     núcleo opaco (alfa > umbral) mida "tamanio" de ancho; los núcleos se
+    //     alinean por el centro de su base (objetos cuyo dibujo cambia de
+    //     tamaño o de posición entre fotogramas, como el vestigio).
+    //   igualarCadaFotograma = false: un único factor para todos (la zona
+    //     visible común mide "tamanio" de alto) y se conserva la posición
+    //     relativa de cada fotograma (efectos dibujados sobre lienzos iguales).
+    //   luminanciaMaxima: si es menor que 256, el núcleo solo considera píxeles
+    //     oscuros (el contorno del dibujo). Sirve cuando un brillo casi opaco
+    //     rodea al objeto y no debe contarse como parte de él.
+    FotogramasNormalizados normalizarFotogramas(const std::vector<QString> &rutas,
+                                                double tamanio, bool igualarCadaFotograma,
+                                                int umbralAlfa, int luminanciaMaxima = 256);
+
+    // ---- Avisos breves (no detienen el juego) ------------------------------
+    void mostrarAviso(const QString &texto);
+    void actualizarAvisos(double dt);
 
     // ---- HUD (esquina superior izquierda) -----------------------------------
     void actualizarHUD(int vida, int vidaMaxima, double energia, double energiaMaxima);
@@ -136,7 +174,11 @@ protected:
     // Deja al personaje en la posición más cercana a la deseada sin atravesar
     // obstáculos. Resuelve cada eje por separado para que pueda deslizarse
     // junto a una pared al moverse en diagonal.
-    void resolverColisiones(Personaje *personaje, const QPointF &posicionAnterior);
+    // obstaculosDinamicos: cajas de pies de otros personajes (por ejemplo, el
+    // guardián). Si ya se solapaban, solo se permite el movimiento que no
+    // aumenta el solape, para que nunca queden atrapados entre sí.
+    void resolverColisiones(Personaje *personaje, const QPointF &posicionAnterior,
+                            const std::vector<QRectF> &obstaculosDinamicos = {});
 
     // Mantiene el sprite completo del personaje dentro de los límites.
     void restringirALimites(Personaje *personaje) const;
@@ -175,7 +217,8 @@ private:
     int obtenerFilaBaseVisible(const QString &ruta);
 
     static QImage aplicarVolteo(const QImage &imagen, unsigned int gid);
-    static QRect calcularAreaVisible(const QImage &imagen);
+    static QRect calcularAreaVisible(const QImage &imagen, int umbralAlfa = -1,
+                                     int luminanciaMaxima = 256);
 
     std::map<QString, QImage> imagenesCargadas;    // tal como están en el PNG
     std::map<QString, QImage> imagenesRecortadas;  // sin margen transparente
@@ -193,6 +236,11 @@ private:
     bool depuracionActiva;
     std::vector<QGraphicsItem *> itemsDepuracion;
     QGraphicsRectItem *cajaPiesDepuracion;
+
+    // Aviso breve
+    QGraphicsSimpleTextItem *textoAviso;
+    QGraphicsRectItem *fondoAviso;
+    double tiempoAviso;
 
     // HUD (los ítems pertenecen al nivel a través de "elementos")
     void crearHUD();

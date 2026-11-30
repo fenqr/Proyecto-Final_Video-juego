@@ -30,9 +30,12 @@ public:
     Robin *obtenerRobin() const;
     Guardian *obtenerGuardian() const;
 
-    // Condición de finalización: puzzle resuelto, puerta abierta, guardián
-    // derrotado y vestigio recogido.
+    // Condición de victoria: puzzle resuelto, puerta abierta y guardián
+    // derrotado. El nivel termina cuando, cumplida, Robin cruza caminando el
+    // umbral de la puerta; tras el diálogo y el fundido, haFinalizado() es true.
     bool nivelCompletado() const;
+    bool haFinalizado() const override;
+    int numeroNivel() const override;
 
 private:
     // Tablilla arqueológica: nombre del objeto en Tiled y su inscripción.
@@ -49,7 +52,7 @@ private:
     void crearPilares();
     void prepararPuerta();
     void prepararEfectos();
-    void prepararVestigio();
+    void prepararFundido();
     void crearGuardian();
 
     // Interacciones
@@ -63,13 +66,15 @@ private:
 
     // Actualizaciones por fotograma
     void actualizarGuardian(double dt);
+    void buscarDesvioGuardian();
     void actualizarBarraGuardian();
     void comprobarDerrotaRobin();
     void iniciarAperturaPuerta();
     void actualizarPuerta(double dt);
     void actualizarEfectoHana(double dt);
     void actualizarAtaqueHana(double dt);
-    void actualizarVestigio(double dt);
+    void comprobarUmbral(double dt);
+    void actualizarFinal(double dt);
 
     Dificultad dificultad;
     Robin *robin;                    // propiedad de Nivel1
@@ -79,6 +84,7 @@ private:
     Puzzle puzzle;
     std::array<Pilar *, 3> pilares;  // propiedad de Nivel1 (memoria dinámica)
     std::vector<Tablilla> tablillas;
+    double bloqueoPilares;           // s restantes sin poder activar pilares
 
     // Puerta del templo
     const ObjetoMapa *puerta;        // datos del mapa (no propietario)
@@ -90,7 +96,7 @@ private:
 
     // Hana Hana no Mi sobre el pilar lejano
     QGraphicsPixmapItem *efectoHana; // pertenece al nivel (vector elementos)
-    std::vector<QPixmap> fotogramasHana;
+    FotogramasNormalizados animacionHana;
     int fotogramaHana;
     double tiempoHana;
     bool hanaActiva;
@@ -98,27 +104,32 @@ private:
 
     // Hana Hana no Mi como ataque (manos que brotan bajo el guardián)
     QGraphicsPixmapItem *efectoAtaqueHana;
-    std::vector<QPixmap> fotogramasAtaqueHana;
+    FotogramasNormalizados animacionAtaqueHana;
     int fotogramaAtaqueHana;
     double tiempoAtaqueHana;
     bool ataqueHanaActivo;
     bool danioHanaAplicado;
+    QPointF puntoImpactoHana;   // donde brotan las manos
 
     // Barra de vida sobre el guardián
     QGraphicsRectItem *fondoBarraGuardian;
     QGraphicsRectItem *barraGuardian;
 
-    // Vestigio
-    QGraphicsPixmapItem *vestigio;
-    std::vector<QPixmap> fotogramasVestigio;
-    int fotogramaVestigio;
-    double tiempoVestigio;
-    QPointF puntoVestigio;
+    // Umbral de la puerta del templo
+    bool umbralLiberado;             // ya se quitó la colisión de la puerta
+    QRectF zonaUmbral;               // pisarla termina el nivel
+    double tiempoAvisoUmbral;
+
+    // Final del nivel
+    QGraphicsRectItem *fundido;      // pertenece al nivel (vector elementos)
+    double tiempoFundido;
 
     // Estado del nivel
     bool guardianDerrotado;
-    bool vestigioRecogido;
-    bool nivelAnunciado;
+    bool entradaAnunciada;   // ya se avisó que la entrada está despejada
+    bool finalPendiente;     // diálogo final abierto; al cerrarse empieza el fundido
+    bool fundiendo;
+    bool finalizado;
 };
 
 #endif // NIVEL1_H

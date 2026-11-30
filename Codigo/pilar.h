@@ -6,6 +6,7 @@
 #include <QString>
 
 class QGraphicsPixmapItem;
+class QGraphicsColorizeEffect;
 
 // Símbolos de los pilares del nivel 1.
 enum class Simbolo
@@ -27,6 +28,10 @@ public:
     void activar();
     void desactivar();
 
+    // Destello rojo breve (retroalimentación de error) hecho con un efecto de Qt.
+    void iniciarDestello();
+    void actualizar(double dt);
+
     bool estaActivo() const;
     bool requiereHanaHana() const;   // fuera del alcance físico de Robin
     Simbolo obtenerSimbolo() const;
@@ -41,6 +46,8 @@ private:
     QPointF puntoInteraccion;      // base visible del pilar
     bool activo;
     bool necesitaHanaHana;
+    QGraphicsColorizeEffect *destello;   // pertenece al sprite (Qt lo libera con él)
+    double tiempoDestello;               // segundos restantes del destello
 };
 
 #endif // PILAR_H

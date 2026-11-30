@@ -20,7 +20,8 @@ Juego::Juego(Dificultad dificultad, QWidget *parent)
       vista(nullptr),
       temporizador(nullptr),
       dificultad(dificultad),
-      nivelActual(nullptr)
+      nivelActual(nullptr),
+      finalNotificado(false)
 {
     escena = new QGraphicsScene(this);
     escena->setSceneRect(0, 0, 960, 640);
@@ -37,7 +38,8 @@ Juego::Juego(Dificultad dificultad, QWidget *parent)
     vista->setFocusPolicy(Qt::NoFocus);
     setFocusPolicy(Qt::StrongFocus);
 
-    setWindowTitle("Robin - El misterio de Teyuna");
+    const char *const nombres[] = {"Fácil", "Normal", "Difícil"};
+    setWindowTitle(QString("Robin - El misterio de Teyuna (%1)").arg(nombres[int(dificultad)]));
     resize(980, 660);
 
     // Creación del nivel. Si un recurso esencial falla, se libera el nivel
@@ -58,6 +60,7 @@ Juego::Juego(Dificultad dificultad, QWidget *parent)
     temporizador = new QTimer(this);
     temporizador->setTimerType(Qt::PreciseTimer);
     connect(temporizador, &QTimer::timeout, this, &Juego::actualizar);
+    connect(this, &Juego::nivelFinalizado, this, &Juego::alFinalizarNivel);
 
     reloj.start();
     temporizador->start(INTERVALO_MS);
@@ -83,8 +86,24 @@ void Juego::actualizar()
     if (dt > DT_MAXIMO)
         dt = DT_MAXIMO;
 
-    if (nivelActual != nullptr)
-        nivelActual->actualizar(dt, teclas);
+    if (nivelActual == nullptr)
+        return;
+
+    nivelActual->actualizar(dt, teclas);
+
+    // Fin del nivel: se avisa una sola vez mediante la señal.
+    if (!finalNotificado && nivelActual->haFinalizado())
+    {
+        finalNotificado = true;
+        emit nivelFinalizado(nivelActual->numeroNivel());
+    }
+}
+
+void Juego::alFinalizarNivel(int numeroNivel)
+{
+    // Por ahora la pantalla queda en negro. Aquí se creará el nivel 2
+    // (conservando el historial del guardián) en el próximo bloque.
+    setWindowTitle(windowTitle() + QString(" — Nivel %1 completado").arg(numeroNivel));
 }
 
 void Juego::keyPressEvent(QKeyEvent *evento)

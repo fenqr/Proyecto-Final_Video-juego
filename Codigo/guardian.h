@@ -69,7 +69,7 @@ struct HistorialGuardian
 class Guardian : public Personaje
 {
 public:
-    explicit Guardian(const ConfiguracionGuardian &configuracion);
+    Guardian(const ConfiguracionGuardian &configuracion, Dificultad dificultad);
 
     static ConfiguracionGuardian configuracionNivel1(Dificultad dificultad);
     static ConfiguracionGuardian configuracionFinal(Dificultad dificultad);   // nivel 2
@@ -95,6 +95,11 @@ public:
 
     EstadoGuardian obtenerEstado() const;
     bool estaDerrotado() const;
+    Dificultad obtenerDificultad() const;
+
+    // Rodeo de obstáculos: durante unos segundos avanza en otra dirección.
+    void establecerDesvio(const QPointF &direccion, double segundos);
+    bool estaDesviandose() const;
     const HistorialGuardian &obtenerHistorial() const;
     QString describirAprendizaje() const;
 
@@ -112,6 +117,7 @@ private:
     double duracion(const Animacion &animacion) const;
 
     ConfiguracionGuardian configuracion;
+    Dificultad dificultad;
     HistorialGuardian historial;
     Percepcion percepcion;
 
@@ -120,6 +126,9 @@ private:
     double enfriamientoAtaque;
     bool golpeAplicado;
     QPointF direccionEsquiva;
+
+    QPointF direccionDesvio;
+    double tiempoDesvio;
 
     QPointF puntoInicial;
     double tiempoPatrulla;

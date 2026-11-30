@@ -19,7 +19,7 @@ constexpr int FOTOGRAMA_IMPACTO = 3;      // en el 4.º fotograma el puño toca 
 // Comportamiento
 constexpr double AMPLITUD_PATRULLA = 70.0;      // px (movimiento armónico)
 constexpr double FRECUENCIA_PATRULLA = 0.9;     // rad/s
-constexpr double RADIO_TERRITORIO = 340.0;      // no persigue más allá
+constexpr double RADIO_TERRITORIO = 420.0;      // no persigue más allá
 constexpr double DURACION_ESQUIVA = 0.30;       // s
 constexpr double FACTOR_ESQUIVA = 3.0;          // veces su rapidez
 constexpr double DURACION_HERIDO = 0.35;        // s
@@ -38,13 +38,15 @@ QPointF normalizar(const QPointF &vector)
 }
 }
 
-Guardian::Guardian(const ConfiguracionGuardian &configuracion)
+Guardian::Guardian(const ConfiguracionGuardian &configuracion, Dificultad dificultad)
     : Personaje(configuracion.vida, configuracion.rapidez),
       configuracion(configuracion),
+      dificultad(dificultad),
       estado(EstadoGuardian::Patrullar),
       tiempoEstado(0.0),
       enfriamientoAtaque(0.0),
       golpeAplicado(false),
+      tiempoDesvio(0.0),
       tiempoPatrulla(0.0),
       orientacion(0, 1)
 {
@@ -54,20 +56,20 @@ Guardian::Guardian(const ConfiguracionGuardian &configuracion)
 }
 
 // ---------------------------------------------------------------------------
-// Dificultad: valores acordados para el guardián final; el primer encuentro
-// usa vida y daño inferiores. La probabilidad de esquiva y el intervalo de
-// ataque son los de la tabla de dificultad.
+// Dificultad: tabla acordada para el guardián del nivel 1 y valores del
+// guardián final (nivel 2). No cambian durante la partida.
 // ---------------------------------------------------------------------------
 
 ConfiguracionGuardian Guardian::configuracionNivel1(Dificultad dificultad)
 {
+    //        vida daño esquiva intervalo rapidez detección rango de ataque
     switch (dificultad)
     {
-    case Dificultad::Facil:   return {60, 6, 0.20, 2.5, 55.0, 200.0, 58.0};
-    case Dificultad::Normal:  return {90, 9, 0.45, 1.8, 70.0, 230.0, 58.0};
-    case Dificultad::Dificil: return {120, 12, 0.70, 1.2, 85.0, 260.0, 58.0};
+    case Dificultad::Facil:   return {60, 6, 0.20, 2.5, 65.0, 200.0, 58.0};
+    case Dificultad::Normal:  return {100, 12, 0.45, 1.8, 100.0, 280.0, 58.0};
+    case Dificultad::Dificil: return {150, 18, 0.70, 1.2, 135.0, 350.0, 58.0};
     }
-    return {90, 9, 0.45, 1.8, 70.0, 230.0, 58.0};
+    return {100, 12, 0.45, 1.8, 100.0, 280.0, 58.0};
 }
 
 ConfiguracionGuardian Guardian::configuracionFinal(Dificultad dificultad)
@@ -205,6 +207,7 @@ void Guardian::razonar()
 void Guardian::actuar(double dt)
 {
     enfriamientoAtaque = std::max(0.0, enfriamientoAtaque - dt);
+    tiempoDesvio = std::max(0.0, tiempoDesvio - dt);
     tiempoEstado += dt;
 
     switch (estado)
@@ -230,12 +233,13 @@ void Guardian::actuar(double dt)
         }
         else
         {
-            moverHacia(percepcion.direccionARobin, 1.0);
+            // Si un obstáculo lo frenó, sigue el desvío elegido por el nivel.
+            moverHacia(tiempoDesvio > 0.0 ? direccionDesvio : percepcion.direccionARobin, 1.0);
         }
         break;
 
     case EstadoGuardian::Regresar:
-        moverHacia(normalizar(puntoInicial - posicion), 0.9);
+        moverHacia(tiempoDesvio > 0.0 ? direccionDesvio : normalizar(puntoInicial - posicion), 0.9);
         break;
 
     case EstadoGuardian::Atacar:
@@ -320,6 +324,9 @@ bool Guardian::recibirAtaque(TipoAtaque tipo, int danio)
     recibirDanio(danio);
     if (!estaVivo())
     {
+        // El montón de piedras ocupa más suelo que sus pies: colisión más ancha.
+        tamanioPies = QSizeF(56.0, 18.0);
+        velocidad = QPointF(0, 0);
         cambiarEstado(EstadoGuardian::Derrotado);
         return true;
     }
@@ -396,6 +403,22 @@ QString Guardian::describirAprendizaje() const
 }
 
 // ---------------------------------------------------------------------------
+
+Dificultad Guardian::obtenerDificultad() const
+{
+    return dificultad;
+}
+
+void Guardian::establecerDesvio(const QPointF &direccion, double segundos)
+{
+    direccionDesvio = normalizar(direccion);
+    tiempoDesvio = segundos;
+}
+
+bool Guardian::estaDesviandose() const
+{
+    return tiempoDesvio > 0.0;
+}
 
 void Guardian::registrarGolpeAcertado()
 {

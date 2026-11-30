@@ -45,11 +45,14 @@ public:
     double obtenerEnergia() const;
     double obtenerEnergiaMaxima() const;
     bool consumirEnergia(double cantidad);   // false si no alcanza
+    void reducirEnergia(double cantidad);    // penalización: nunca baja de 0
 
     // Combate
     bool puedeActuar() const;                // estado Normal
     bool iniciarAtaque();                    // false si aún está en enfriamiento
-    void iniciarEspecial();                  // animación de Hana Hana
+    void iniciarEspecial();                  // animación de Hana Hana + enfriamiento
+    bool especialEnEnfriamiento() const;
+    double obtenerEnfriamientoEspecial() const;   // segundos restantes
     // Daño con retroceso e invulnerabilidad breve. Las penalizaciones del
     // acertijo pasan ignorarInvulnerabilidad = true para aplicarse siempre.
     void recibirGolpe(int danio, bool ignorarInvulnerabilidad = false);
@@ -78,6 +81,8 @@ private:
     EstadoRobin estado;
     double tiempoEstado;          // segundos en el estado actual
     double enfriamientoAtaque;    // segundos hasta poder atacar otra vez
+    double enfriamientoEspecial;  // segundos hasta poder usar Hana Hana otra vez
+    double tiempoDesdeConsumo;    // la energía se regenera tras un retraso
     double tiempoInvulnerable;    // segundos de invulnerabilidad restantes
 
     // Fotogramas precargados del nivel 1. Los perfiles miran a la derecha;

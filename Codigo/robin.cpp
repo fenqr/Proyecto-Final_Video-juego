@@ -10,7 +10,9 @@ namespace
 constexpr int VIDA_INICIAL = 100;
 constexpr double RAPIDEZ_INICIAL = 150.0;      // px/s
 constexpr double ENERGIA_MAXIMA = 100.0;
-constexpr double RECUPERACION_ENERGIA = 10.0;  // por segundo
+constexpr double RECUPERACION_ENERGIA = 5.0;   // por segundo
+constexpr double RETRASO_RECUPERACION = 3.0;   // s sin consumir antes de regenerar
+constexpr double ENFRIAMIENTO_ESPECIAL = 4.0;  // s entre usos de Hana Hana
 
 // Combate
 constexpr double ENFRIAMIENTO_ATAQUE = 0.45;   // s entre ataques básicos
@@ -53,6 +55,8 @@ Robin::Robin()
       estado(EstadoRobin::Normal),
       tiempoEstado(0.0),
       enfriamientoAtaque(0.0),
+      enfriamientoEspecial(0.0),
+      tiempoDesdeConsumo(RETRASO_RECUPERACION),
       tiempoInvulnerable(0.0)
 {
     cargarAnimaciones();
@@ -135,11 +139,14 @@ void Robin::detener()
 
 void Robin::actualizar(double dt)
 {
-    // La energía se recupera progresivamente hasta el máximo.
-    if (estado != EstadoRobin::Derrotada)
+    // La energía se recupera progresivamente, pero solo después de pasar
+    // RETRASO_RECUPERACION segundos desde el último consumo.
+    tiempoDesdeConsumo += dt;
+    if (estado != EstadoRobin::Derrotada && tiempoDesdeConsumo >= RETRASO_RECUPERACION)
         energia = std::min(energiaMaxima, energia + RECUPERACION_ENERGIA * dt);
 
     enfriamientoAtaque = std::max(0.0, enfriamientoAtaque - dt);
+    enfriamientoEspecial = std::max(0.0, enfriamientoEspecial - dt);
     tiempoInvulnerable = std::max(0.0, tiempoInvulnerable - dt);
     tiempoEstado += dt;
 
@@ -212,7 +219,17 @@ bool Robin::consumirEnergia(double cantidad)
         return false;
 
     energia -= cantidad;
+    tiempoDesdeConsumo = 0.0;
     return true;
+}
+
+void Robin::reducirEnergia(double cantidad)
+{
+    if (cantidad <= 0.0)
+        return;
+
+    energia = std::max(0.0, energia - cantidad);
+    tiempoDesdeConsumo = 0.0;   // cuenta como gasto: la regeneración espera de nuevo
 }
 
 bool Robin::puedeActuar() const
@@ -233,8 +250,19 @@ bool Robin::iniciarAtaque()
 
 void Robin::iniciarEspecial()
 {
+    enfriamientoEspecial = ENFRIAMIENTO_ESPECIAL;
     cambiarEstado(EstadoRobin::Especial);
     detener();
+}
+
+bool Robin::especialEnEnfriamiento() const
+{
+    return enfriamientoEspecial > 0.0;
+}
+
+double Robin::obtenerEnfriamientoEspecial() const
+{
+    return enfriamientoEspecial;
 }
 
 void Robin::recibirGolpe(int danio, bool ignorarInvulnerabilidad)
@@ -268,6 +296,8 @@ void Robin::reaparecer(const QPointF &posicionInicial)
 {
     vida = vidaMaxima;
     energia = energiaMaxima;
+    enfriamientoEspecial = 0.0;
+    tiempoDesdeConsumo = RETRASO_RECUPERACION;
     tiempoInvulnerable = INVULNERABILIDAD;
     orientacion = Direccion::Arriba;
     detener();
