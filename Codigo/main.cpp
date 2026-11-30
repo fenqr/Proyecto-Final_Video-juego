@@ -11,6 +11,7 @@
 int main(int argc, char *argv[])
 {
     QApplication aplicacion(argc, argv);
+    Q_INIT_RESOURCE(recursos);
 
     try
     {

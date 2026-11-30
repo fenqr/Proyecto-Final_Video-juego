@@ -18,7 +18,7 @@ const QColor FONDO_OSCURO(12, 20, 14);
 const QColor DORADO(214, 178, 96);
 const QColor CREMA(246, 234, 206);
 
-const char *const INTEGRANTES[] = {"Integrante 1 (nombre pendiente)", "Integrante 2 (nombre pendiente)"};
+const char *const INTEGRANTES[] = {"Alison Valencia Garcia", "Fenix Pamela Rodriguez"};
 }
 
 InterfazMenu::InterfazMenu(QWidget *parent)
