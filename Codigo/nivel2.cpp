@@ -99,6 +99,20 @@ constexpr double ALTO_CUERPO = 50.0;
 constexpr double ANCHO_GUARDIAN = 40.0;
 constexpr double ALTO_GUARDIAN = 90.0;
 
+// Profundidad (Z) de las capas del nivel 2, de atrás hacia delante:
+//   fondo -1100 < decoración trasera -1050 < bloques -1000 < objetos
+//   interactivos -900 < plataformas móviles -500 < decoración frontal -300
+//   < Robin y guardián (Z = y de sus pies, entre 0 y 640) < rocas 8000
+//   < efectos de combate 8500-8601 < depuración 9500 < HUD y diálogos 10000.
+// La decoración frontal queda delante del terreno pero detrás de los
+// personajes y de las rocas, para que nunca oculte los obstáculos.
+// (El nivel 1 no usa estos valores.)
+constexpr double PROFUNDIDAD_DECORACION_FRONTAL = -300.0;
+// Tope para CUALQUIER objeto gráfico del mapa (decoración trasera, frontal y
+// objetos interactivos), sea cual sea su imagen, id o tileset: siempre queda
+// por debajo de los personajes (Z >= 0) y de las rocas (8000).
+constexpr double PROFUNDIDAD_MAXIMA_DECORACION = -200.0;
+
 // Cámara
 constexpr double SUAVIZADO_CAMARA = 8.0;      // 1/s
 constexpr double TEMBLOR_HORIZONTAL = 3.0;    // px (solo visual)
@@ -108,9 +122,21 @@ constexpr double TEMBLOR_VERTICAL = 2.0;      // px
 // fin_derrumbe está en Tiled antes del último precipicio (x ≈ 2367). Se lleva
 // al comienzo del último suelo para que haya que completar todo el recorrido.
 constexpr double X_FIN_DERRUMBE = 2496.0;
-constexpr double PRIMERA_ROCA = 0.6;          // s tras empezar el derrumbe
-constexpr int MAXIMO_ROCAS = 14;
-constexpr double DISTANCIA_ROCA_UTIL = 520.0; // px: se prefieren puntos cerca de Robin
+constexpr double PRIMERA_OLEADA = 0.6;        // s tras empezar el derrumbe
+// Límite de seguridad (rocas en escena + pendientes). Con oleadas de hasta 4
+// rocas cada 0,8 s y unos 2 s de vida por roca hay unas 10 a la vez: 30 no
+// recorta ninguna oleada y evita la acumulación si algo fallara.
+constexpr int MAXIMO_ROCAS = 30;
+// Preferencia de puntos: por delante de Robin y dentro de la pantalla.
+// Nunca justo encima de ella (a menos de 90 px): así siempre puede verlas
+// venir y el recorrido se puede completar sin daño en difícil (comprobado
+// con una simulación de las mismas físicas y oleadas sobre el mapa real).
+constexpr double DISTANCIA_MINIMA_ROBIN = 90.0; // px en horizontal
+constexpr double DELANTE_MAXIMO = 480.0;      // px por delante
+constexpr double MARGEN_PANTALLA = 24.0;      // px: no se generan rocas fuera de la vista
+constexpr double ESCALONAMIENTO_OLEADA = 0.25;// s entre rocas de una misma oleada
+constexpr double ESCALONAMIENTO_AZAR = 0.08;  // s extra al azar
+constexpr double DESVIO_PUNTO = 18.0;         // px al azar alrededor de cada punto
 constexpr double TAMANIO_ROCA = 38.0;         // px (lado mayor)
 constexpr double ANCHO_EFECTO_ROCA = 100.0;   // px
 constexpr double BASE_EFECTO_ROCA = 345.0;    // fila del suelo del polvo en el PNG (469 px de alto)
@@ -291,6 +317,7 @@ Nivel2::Nivel2(QGraphicsScene *escena, Dificultad dificultad,
       derrumbe(EstadoDerrumbe::Inactivo),
       tiempoRestante(0.0),
       tiempoSiguienteRoca(0.0),
+      textoDificultad(nullptr),
       tiempoTemblor(0.0),
       fondoTemporizador(nullptr),
       textoTemporizador(nullptr),
@@ -373,7 +400,21 @@ void Nivel2::inicializar()
     actualizarCamara(0.0, true);
     actualizarHUD(robin->obtenerVida(), robin->obtenerVidaMaxima(),
                   robin->obtenerEnergia(), robin->obtenerEnergiaMaxima());
-    mostrarAviso("Nivel 2: el templo subterráneo");
+
+    // Dificultad actual, bajo las barras de vida y energía.
+    textoDificultad = new QGraphicsSimpleTextItem(
+        QString("Dificultad: %1").arg(QString::fromUtf8(etiquetaDificultad(dificultad))));
+    QFont fuente;
+    fuente.setPointSize(9);
+    fuente.setBold(true);
+    textoDificultad->setFont(fuente);
+    textoDificultad->setBrush(QColor(250, 225, 150));
+    textoDificultad->setPos(areaPantalla().left() + 14.0, areaPantalla().top() + 56.0);
+    textoDificultad->setZValue(Profundidad::INTERFAZ + 1);
+    agregarElementoInterfaz(textoDificultad);
+
+    mostrarAviso(QString("Nivel 2: el templo subterráneo (%1)")
+                     .arg(QString::fromUtf8(etiquetaDificultad(dificultad))));
 }
 
 void Nivel2::crearGuardian()
@@ -825,7 +866,8 @@ void Nivel2::cargarMapa()
 
     // Las capas se recorren en el orden de Tiled; cada tipo tiene su capa de
     // dibujo (Z): fondo < decoración trasera < bloques < objetos interactivos
-    // < plataformas móviles < personajes y rocas < decoración frontal.
+    // < plataformas móviles < decoración frontal < personajes < rocas y efectos
+    // < interfaz (ver PROFUNDIDAD_DECORACION_FRONTAL).
     for (const QJsonValue &valor : mapa["layers"].toArray())
     {
         const QJsonObject capa = valor.toObject();
@@ -844,7 +886,7 @@ void Nivel2::cargarMapa()
         else if (nombre.startsWith("Decoración trasera", Qt::CaseInsensitive))
             crearObjetosGraficos(capa, Profundidad::TERRENO - 50.0, false);
         else if (nombre.startsWith("Decoración frontal", Qt::CaseInsensitive))
-            crearObjetosGraficos(capa, Profundidad::PRIMER_PLANO, false);
+            crearObjetosGraficos(capa, PROFUNDIDAD_DECORACION_FRONTAL, false);
         else if (nombre.startsWith("Objetos interactivos", Qt::CaseInsensitive))
             crearObjetosGraficos(capa, Profundidad::TERRENO + 100.0, true);
         else if (nombre.startsWith("Plataformas m", Qt::CaseInsensitive))
@@ -1106,8 +1148,10 @@ QGraphicsPixmapItem *Nivel2::crearSpriteObjeto(const QJsonObject &objeto, double
 
     QGraphicsPixmapItem *sprite = new QGraphicsPixmapItem(QPixmap::fromImage(imagen));
     sprite->setPos(objeto["x"].toDouble(), objeto["y"].toDouble() - alto);
-    // Dentro de una capa, lo que está más abajo se dibuja delante (orden "topdown").
-    sprite->setZValue(profundidad + objeto["y"].toDouble() * 0.01);
+    // Dentro de una capa, lo que está más abajo se dibuja delante (orden
+    // "topdown"), pero ningún objeto del mapa supera el tope de la decoración.
+    sprite->setZValue(std::min(profundidad + objeto["y"].toDouble() * 0.01,
+                               PROFUNDIDAD_MAXIMA_DECORACION));
     agregarElemento(sprite);
     return sprite;
 }
@@ -1139,7 +1183,7 @@ void Nivel2::crearObjetosGraficos(const QJsonObject &capa, double profundidadBas
             // Imagen, escala y posición fijas; oculto hasta resolver el acertijo.
             spriteVestigio = sprite;
             rectanguloVestigio = rectangulo;
-            spriteVestigio->setZValue(profundidadBase + 50.0);
+            spriteVestigio->setZValue(std::min(profundidadBase + 50.0, PROFUNDIDAD_MAXIMA_DECORACION));
             spriteVestigio->setVisible(false);
 
             // Resplandor dorado pulsante (gradiente radial detrás del vestigio).
@@ -1154,7 +1198,7 @@ void Nivel2::crearObjetosGraficos(const QJsonObject &capa, double profundidadBas
             haloVestigio->setBrush(QBrush(gradiente));
             haloVestigio->setPen(Qt::NoPen);
             haloVestigio->setTransformOriginPoint(centro);
-            haloVestigio->setZValue(profundidadBase + 40.0);
+            haloVestigio->setZValue(std::min(profundidadBase + 40.0, PROFUNDIDAD_MAXIMA_DECORACION - 1.0));
             haloVestigio->setVisible(false);
             agregarElemento(haloVestigio);
         }
@@ -1330,7 +1374,7 @@ void Nivel2::iniciarDerrumbe()
 {
     derrumbe = EstadoDerrumbe::Activo;
     tiempoRestante = parametros.tiempoEscape;
-    tiempoSiguienteRoca = PRIMERA_ROCA;
+    tiempoSiguienteRoca = PRIMERA_OLEADA;
     tiempoTemblor = 0.0;
     robin->detener();
     // El diálogo pausa el nivel: el tiempo empieza a contar al cerrarlo.
@@ -1356,33 +1400,94 @@ void Nivel2::actualizarDerrumbe(double dt)
     tiempoRestante = std::max(0.0, tiempoRestante - dt);
     tiempoTemblor += dt;
 
+    // Oleadas: cada intervalo se programan varias rocas.
     tiempoSiguienteRoca -= dt;
     if (tiempoSiguienteRoca <= 0.0)
     {
-        generarRoca();
-        tiempoSiguienteRoca = parametros.intervaloRocas;
+        generarOleada();
+        tiempoSiguienteRoca += parametros.intervaloOleada;
+    }
+
+    // Las rocas de la oleada aparecen escalonadas.
+    for (auto it = rocasPendientes.begin(); it != rocasPendientes.end();)
+    {
+        it->retraso -= dt;
+        if (it->retraso <= 0.0)
+        {
+            crearRoca(it->origen);
+            it = rocasPendientes.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
     }
 }
 
-void Nivel2::generarRoca()
+void Nivel2::generarOleada()
 {
-    if (int(rocas.size()) >= MAXIMO_ROCAS || imagenesRoca.empty())
+    if (puntosRocas.empty() || imagenesRoca.empty())
         return;
 
-    // Se prefieren los puntos de Tiled cercanos a Robin (los lejanos no se verían).
+    QRandomGenerator *azar = QRandomGenerator::global();
+    int cantidad = parametros.rocasMinimas
+                   + azar->bounded(parametros.rocasMaximas - parametros.rocasMinimas + 1);
+    cantidad = std::min(cantidad, MAXIMO_ROCAS - int(rocas.size() + rocasPendientes.size()));
+    if (cantidad <= 0)
+        return;
+
+    // Puntos de Tiled visibles en pantalla, separados en dos grupos:
+    //   1. por delante de Robin (hasta 480 px), los más útiles;
+    //   2. el resto de los visibles.
+    // Los puntos fuera de la vista solo se usan si no hay ninguno visible.
     const double x = robin->obtenerPosicion().x();
-    std::vector<QPointF> candidatos;
+    const QRectF vista = obtenerAreaCamara().adjusted(MARGEN_PANTALLA, 0.0, -MARGEN_PANTALLA, 0.0);
+    std::vector<QPointF> delante;
+    std::vector<QPointF> visibles;
     for (const QPointF &punto : puntosRocas)
-        if (qAbs(punto.x() - x) <= DISTANCIA_ROCA_UTIL)
-            candidatos.push_back(punto);
-    if (candidatos.empty())
-        candidatos = puntosRocas;
+    {
+        if (punto.x() < vista.left() || punto.x() > vista.right())
+            continue;
+        const double distancia = punto.x() - x;
+        if (qAbs(distancia) < DISTANCIA_MINIMA_ROBIN)
+            continue;
+        if (distancia > 0.0 && distancia <= DELANTE_MAXIMO)
+            delante.push_back(punto);
+        else
+            visibles.push_back(punto);
+    }
+    if (delante.empty() && visibles.empty())
+        return;   // ningún punto a la vista: no se gastan rocas fuera de pantalla
+
+    // Orden aleatorio dentro de cada grupo; primero los de delante.
+    auto barajar = [azar](std::vector<QPointF> &puntos) {
+        for (int i = int(puntos.size()) - 1; i > 0; --i)
+            std::swap(puntos[std::size_t(i)], puntos[std::size_t(azar->bounded(i + 1))]);
+    };
+    barajar(delante);
+    barajar(visibles);
+    std::vector<QPointF> orden = delante;
+    orden.insert(orden.end(), visibles.begin(), visibles.end());
+
+    // Cada roca en un punto distinto; si hay menos puntos que rocas se
+    // repiten, desplazadas. Aparecen escalonadas para no caer a la vez.
+    for (int i = 0; i < cantidad; ++i)
+    {
+        QPointF origen = orden[std::size_t(i) % orden.size()];
+        origen.rx() += (azar->generateDouble() * 2.0 - 1.0) * DESVIO_PUNTO;
+        const double retraso = i * ESCALONAMIENTO_OLEADA + azar->generateDouble() * ESCALONAMIENTO_AZAR;
+        rocasPendientes.push_back({retraso, origen});
+    }
+}
+
+void Nivel2::crearRoca(const QPointF &origen)
+{
+    if (int(rocas.size()) >= MAXIMO_ROCAS)
+        return;
 
     QRandomGenerator *azar = QRandomGenerator::global();
-    const QPointF origen = candidatos[std::size_t(azar->bounded(int(candidatos.size())))];
     const QPixmap &imagen = imagenesRoca[std::size_t(azar->bounded(int(imagenesRoca.size())))];
     const QPointF velocidad((azar->generateDouble() * 2.0 - 1.0) * VELOCIDAD_LATERAL_ROCA, 0.0);
-
     rocas.push_back(new Roca(escena, imagen, &efectoRoca, origen, velocidad));
 }
 
@@ -1461,6 +1566,7 @@ void Nivel2::eliminarRocas()
     for (Roca *roca : rocas)
         delete roca;
     rocas.clear();
+    rocasPendientes.clear();
 }
 
 void Nivel2::actualizarTemporizador()

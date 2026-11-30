@@ -97,7 +97,8 @@ private:
     void iniciarDerrumbe();
     void terminarDerrumbe();
     void actualizarDerrumbe(double dt);
-    void generarRoca();
+    void generarOleada();
+    void crearRoca(const QPointF &origen);
     void actualizarRocas(double paso);
     void eliminarRocas();
     void actualizarTemporizador();
@@ -172,7 +173,16 @@ private:
     // Derrumbe
     EstadoDerrumbe derrumbe;
     double tiempoRestante;
-    double tiempoSiguienteRoca;
+    double tiempoSiguienteRoca;           // s hasta la próxima oleada
+
+    // Rocas de la oleada que aún no han aparecido (caen escalonadas).
+    struct RocaPendiente
+    {
+        double retraso;   // s que faltan para que aparezca
+        QPointF origen;
+    };
+    std::vector<RocaPendiente> rocasPendientes;
+    QGraphicsSimpleTextItem *textoDificultad;   // HUD: dificultad actual
     double tiempoTemblor;
     std::vector<QPixmap> imagenesRoca;
     AnimacionEfecto efectoRoca;

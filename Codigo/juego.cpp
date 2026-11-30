@@ -1,4 +1,5 @@
 #include "juego.h"
+#include "cinematicafinal.h"
 #include "nivel1.h"
 #include "nivel2.h"
 
@@ -6,8 +7,11 @@
 #include <QEvent>
 #include <QFocusEvent>
 #include <QKeyEvent>
+#include <QInputDialog>
 #include <QMessageBox>
+#include <QStringList>
 #include <QPainter>
+#include <QResizeEvent>
 #include <QTimer>
 #include <exception>
 
@@ -25,7 +29,9 @@ Juego::Juego(Dificultad dificultad, QWidget *parent)
       dificultad(dificultad),
       nivelActual(nullptr),
       finalNotificado(false),
-      pausado(false)
+      pausado(false),
+      cinematica(nullptr),
+      cinematicaDePrueba(false)
 {
     escena = new QGraphicsScene(this);
     escena->setSceneRect(0, 0, 960, 640);
@@ -42,8 +48,7 @@ Juego::Juego(Dificultad dificultad, QWidget *parent)
     vista->setFocusPolicy(Qt::NoFocus);
     setFocusPolicy(Qt::StrongFocus);
 
-    const char *const nombres[] = {"Fácil", "Normal", "Difícil"};
-    setWindowTitle(QString("Robin - El misterio de Teyuna (%1)").arg(nombres[int(dificultad)]));
+    actualizarTitulo();
     resize(980, 660);
 
     // Creación del nivel. Si un recurso esencial falla, se libera el nivel
@@ -115,10 +120,110 @@ void Juego::alFinalizarNivel(int numeroNivel)
         return;
     }
 
-    // Nivel 2 completado (vestigio recogido y pantalla en negro).
-    // PUNTO DE INTEGRACIÓN: aquí (o conectándose a la señal nivelFinalizado)
-    // se reproduce la cinemática final.
-    setWindowTitle(windowTitle() + QString(" — Nivel %1 completado").arg(numeroNivel));
+    // Nivel 2 completado (vestigio recogido y fundido a negro terminado):
+    // empieza la cinemática final. finalNotificado garantiza que esto ocurre
+    // una sola vez por finalización.
+    if (numeroNivel == 2)
+    {
+        setWindowTitle(windowTitle() + " — Aventura completada");
+        reproducirCinematicaFinal(false);
+    }
+}
+
+CinematicaFinal *Juego::obtenerCinematicaFinal() const
+{
+    return cinematica;
+}
+
+void Juego::reproducirCinematicaFinal(bool prueba)
+{
+    // La cinemática se crea una sola vez y su conexión también: repetirla
+    // (por ejemplo con F3) no duplica objetos, conexiones ni temporizadores.
+    if (cinematica == nullptr)
+    {
+        cinematica = new CinematicaFinal(this);
+        connect(cinematica, &CinematicaFinal::finalizada, this, &Juego::alTerminarCinematica);
+    }
+    if (cinematica->estaActiva())
+        return;
+
+    // El nivel deja de actualizarse: físicas, guardián, rocas y temporizador
+    // del derrumbe se detienen, y Robin no recibe más entradas.
+    if (temporizador != nullptr)
+        temporizador->stop();
+    if (pausado)
+    {
+        pausado = false;
+        if (nivelActual != nullptr)
+            nivelActual->mostrarPausa(false);
+        emit pausaCambiada(false);
+    }
+    reiniciarTeclas();
+
+    cinematicaDePrueba = prueba;
+    cinematica->setGeometry(centralWidget() != nullptr ? centralWidget()->geometry() : rect());
+    cinematica->iniciar();   // muestra el widget, toma el foco y emite iniciada()
+}
+
+void Juego::alTerminarCinematica()
+{
+    reiniciarTeclas();
+    setFocus();
+
+    if (cinematicaDePrueba)
+    {
+        // Prueba con F3: el juego continúa donde estaba.
+        cinematicaDePrueba = false;
+        reloj.restart();
+        if (temporizador != nullptr && nivelActual != nullptr)
+            temporizador->start();
+        return;
+    }
+
+    // Final real: el juego queda detenido en negro. Los créditos se conectan
+    // a esta señal (o directamente a CinematicaFinal::finalizada).
+    emit aventuraCompletada();
+}
+
+void Juego::resizeEvent(QResizeEvent *evento)
+{
+    QMainWindow::resizeEvent(evento);
+    if (cinematica != nullptr && centralWidget() != nullptr)
+        cinematica->setGeometry(centralWidget()->geometry());
+}
+
+void Juego::actualizarTitulo()
+{
+    setWindowTitle(QString("Robin - El misterio de Teyuna (%1)")
+                       .arg(QString::fromUtf8(etiquetaDificultad(dificultad))));
+}
+
+void Juego::elegirDificultadYCargarNivel2()
+{
+    // El juego se detiene mientras el selector está abierto.
+    if (temporizador != nullptr)
+        temporizador->stop();
+
+    const QStringList opciones = {QString::fromUtf8(etiquetaDificultad(Dificultad::Facil)),
+                                  QString::fromUtf8(etiquetaDificultad(Dificultad::Normal)),
+                                  QString::fromUtf8(etiquetaDificultad(Dificultad::Dificil))};
+    bool aceptado = false;
+    const QString eleccion = QInputDialog::getItem(this, "Nivel 2", "Dificultad:", opciones,
+                                                   int(dificultad), false, &aceptado);
+
+    if (aceptado && opciones.contains(eleccion))
+    {
+        // La dificultad elegida sustituye a la del menú para este nivel 2
+        // (dificultad.h se aplica al crear el Nivel2).
+        dificultad = static_cast<Dificultad>(opciones.indexOf(eleccion));
+        actualizarTitulo();
+        cargarNivel2();
+    }
+
+    reiniciarTeclas();   // las teclas soltadas con el selector abierto no llegaron
+    reloj.restart();
+    if (temporizador != nullptr && nivelActual != nullptr)
+        temporizador->start();
 }
 
 void Juego::establecerPausa(bool activa)
@@ -192,6 +297,13 @@ void Juego::keyPressEvent(QKeyEvent *evento)
         return;
     }
 
+    // Durante la cinemática las teclas son suyas (Espacio, Escape).
+    if (cinematica != nullptr && cinematica->estaActiva())
+    {
+        evento->accept();
+        return;
+    }
+
     // Escape: pausa / reanuda.
     if (evento->key() == Qt::Key_Escape)
     {
@@ -217,13 +329,21 @@ void Juego::keyPressEvent(QKeyEvent *evento)
         return;
     }
 
-    // F2: ATAJO TEMPORAL DE PRUEBA. Salta directamente al nivel 2 para
-    // ajustar sus físicas. Se quitará cuando estén los menús.
+    // F3: ATAJO DE PRUEBA. Reproduce la cinemática final sin completar los
+    // niveles; al terminar, el juego sigue donde estaba.
+    if (evento->key() == Qt::Key_F3)
+    {
+        evento->accept();
+        reproducirCinematicaFinal(true);
+        return;
+    }
+
+    // F2: ATAJO DE PRUEBA (sustentación). Pide la dificultad y carga el
+    // nivel 2 directamente (también sirve para reiniciarlo con otra dificultad).
     if (evento->key() == Qt::Key_F2)
     {
-        if (nivelActual == nullptr || nivelActual->numeroNivel() != 2)
-            cargarNivel2();
         evento->accept();
+        elegirDificultadYCargarNivel2();
         return;
     }
 

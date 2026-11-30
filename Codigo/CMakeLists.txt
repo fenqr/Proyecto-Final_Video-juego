@@ -26,6 +26,8 @@ qt_add_executable(Proyectofinal
     roca.cpp
     roca.h
     dificultad.h
+    cinematicafinal.cpp
+    cinematicafinal.h
     pilar.cpp
     pilar.h
     puzzle.cpp
