@@ -149,7 +149,6 @@
     <file>recursos/nivel1/escenario/terreno_transiciones/tile_f02_c01.png</file>
     <file>recursos/nivel1/escenario/terreno_transiciones/tile_f02_c02.png</file>
     <file>recursos/nivel1/escenario/terreno_transiciones/tile_f02_c04.png</file>
-    <file>recursos/nivel1/escenario/terreno_transiciones/tile_f02_c05.png</file>
     <file>recursos/nivel1/escenario/terreno_transiciones/tile_f02_c06.png</file>
     <file>recursos/nivel1/escenario/terreno_transiciones/tile_f02_c07.png</file>
     <file>recursos/nivel1/escenario/terreno_transiciones/tile_f02_c08.png</file>
@@ -319,12 +318,6 @@
     <file>recursos/nivel1/robin/especial/f01_c05.png</file>
     <file>recursos/nivel1/robin/especial/f01_c06.png</file>
     <file>recursos/nivel1/robin/especial/f01_c07.png</file>
-    <file>recursos/nivel1/robin/inspeccion/f01.png</file>
-    <file>recursos/nivel1/robin/inspeccion/f02.png</file>
-    <file>recursos/nivel1/robin/inspeccion/f03.png</file>
-    <file>recursos/nivel1/robin/inspeccion/f04.png</file>
-    <file>recursos/nivel1/robin/inspeccion/f05.png</file>
-    <file>recursos/nivel1/robin/inspeccion/f06.png</file>
     <file>recursos/nivel1/robin/reposo/f01_c01.png</file>
     <file>recursos/nivel1/robin/reposo/f02_c01.png</file>
     <file>recursos/nivel1/robin/reposo/f03_c01.png</file>
@@ -356,7 +349,6 @@
     <file>recursos/nivel2/efectos/rocas/f02_c04.png</file>
     <file>recursos/nivel2/efectos/rocas/f02_c05.png</file>
     <file>recursos/nivel2/efectos/rocas/f02_c06.png</file>
-    <file>recursos/nivel2/escenario/fondo/montanas.png</file>
     <file>recursos/nivel2/escenario/plataformas/hoja.png</file>
     <file>recursos/nivel2/guardian/ataque/f01_c01.png</file>
     <file>recursos/nivel2/guardian/ataque/f01_c02.png</file>
@@ -453,8 +445,6 @@
     <file>recursos/nivel2/escenario/plataformas/saliente_izquierdo.png</file>
     <file>recursos/nivel2/escenario/plataformas/saliente_derecho.png</file>
     <file>recursos/nivel2/escenario/plataformas/suelo_largo.png</file>
-    <file>recursos/nivel2/escenario/muros/bloque_vertical.png</file>
-    <file>recursos/nivel2/escenario/muros/friso.png</file>
     <file>recursos/nivel2/escenario/plataformas/escalera_baja.png</file>
     <file>recursos/nivel2/escenario/plataformas/escalera_sube.png</file>
     <file>recursos/nivel2/escenario/decoracion/enredadera_1.png</file>
@@ -463,10 +453,7 @@
     <file>recursos/nivel2/escenario/decoracion/enredadera_larga.png</file>
     <file>recursos/nivel2/escenario/decoracion/escalera_madera.png</file>
     <file>recursos/nivel2/escenario/decoracion/farol_ruina.png</file>
-    <file>recursos/nivel2/escenario/muros/muro_grabado.png</file>
     <file>recursos/nivel2/escenario/plataformas/soporte_piedra.png</file>
-    <file>recursos/nivel2/escenario/muros/relieve_1.png</file>
-    <file>recursos/nivel2/escenario/muros/relieve_2.png</file>
     <file>recursos/nivel2/escenario/bloques/piedra_01_01.png</file>
     <file>recursos/nivel2/escenario/bloques/piedra_01_02.png</file>
     <file>recursos/nivel2/escenario/bloques/piedra_01_03.png</file>
@@ -519,7 +506,6 @@
     <file>recursos/nivel2/escenario/decoracion/columna_enredadera.png</file>
     <file>recursos/nivel2/escenario/decoracion/columnas_dobles.png</file>
     <file>recursos/nivel2/escenario/decoracion/escombros_musgo.png</file>
-    <file>recursos/nivel2/escenario/fondo/ruinas_cascadas.png</file>
     <file>recursos/nivel2/escenario/santuario/altar.png</file>
     <file>recursos/nivel2/escenario/santuario/idolo.png</file>
     <file>recursos/nivel2/escenario/santuario/estandarte.png</file>

@@ -47,6 +47,11 @@ qt_add_executable(Proyectofinal
     ${RECURSOS_GRANDES}
 )
 
+# En Release se eliminan los símbolos de depuración para reducir el ejecutable
+if(MINGW)
+    target_link_options(Proyectofinal PRIVATE $<$<CONFIG:Release>:-s>)
+endif()
+
 target_link_libraries(Proyectofinal
     PRIVATE
         Qt::Core
