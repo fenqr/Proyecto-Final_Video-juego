@@ -6,6 +6,10 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS Core Widgets Multimedia)
 qt_standard_project_setup()
 set(CMAKE_AUTORCC ON)
 
+# recursos.qrc pesa >100 MB: compilarlo como "big resource" evita que g++ se quede sin memoria
+set_source_files_properties(recursos.qrc PROPERTIES SKIP_AUTORCC ON)
+qt_add_big_resources(RECURSOS_GRANDES recursos.qrc)
+
 qt_add_executable(Proyectofinal
     WIN32 MACOSX_BUNDLE
     main.cpp
@@ -28,6 +32,10 @@ qt_add_executable(Proyectofinal
     dificultad.h
     cinematicafinal.cpp
     cinematicafinal.h
+    cinematicaintro.cpp
+    cinematicaintro.h
+    interfazmenu.cpp
+    interfazmenu.h
     gestoraudio.cpp
     gestoraudio.h
     pilar.cpp
@@ -36,7 +44,7 @@ qt_add_executable(Proyectofinal
     puzzle.h
     guardian.cpp
     guardian.h
-    recursos.qrc
+    ${RECURSOS_GRANDES}
 )
 
 target_link_libraries(Proyectofinal

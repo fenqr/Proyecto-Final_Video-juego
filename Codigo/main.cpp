@@ -1,34 +1,60 @@
+#include "cinematicaintro.h"
+#include "gestoraudio.h"
+#include "interfazmenu.h"
 #include "juego.h"
 
 #include <QApplication>
-#include <QInputDialog>
 #include <QMessageBox>
-#include <QStringList>
+#include <QPointer>
 #include <exception>
 
 int main(int argc, char *argv[])
 {
-    QApplication a(argc, argv);
-
-    const QStringList opciones = {"Fácil", "Normal", "Difícil"};
-    bool aceptado = false;
-    const QString eleccion = QInputDialog::getItem(nullptr, "Robin - El misterio de Teyuna",
-                                                   "Elige la dificultad:", opciones,
-                                                   1, false, &aceptado);
-    if (!aceptado)
-        return 0;
-
-    Dificultad dificultad = Dificultad::Normal;
-    if (eleccion == opciones[0])
-        dificultad = Dificultad::Facil;
-    else if (eleccion == opciones[2])
-        dificultad = Dificultad::Dificil;
+    QApplication aplicacion(argc, argv);
 
     try
     {
-        Juego juego(dificultad);
-        juego.show();
-        return a.exec();
+        InterfazMenu menu;
+        CinematicaIntro introduccion;
+        QPointer<Juego> juego;
+        Dificultad dificultadElegida = Dificultad::Normal;
+
+        QObject::connect(&menu, &InterfazMenu::salir, &aplicacion, &QApplication::quit);
+
+        QObject::connect(&menu, &InterfazMenu::jugar, [&](Dificultad dificultad) {
+            dificultadElegida = dificultad;
+            introduccion.resize(menu.size());
+            introduccion.iniciar();
+            menu.hide();
+        });
+
+        QObject::connect(&introduccion, &CinematicaIntro::terminada, [&]() {
+            try
+            {
+                juego = new Juego(dificultadElegida);
+                juego->setAttribute(Qt::WA_DeleteOnClose);
+                QObject::connect(juego, &Juego::aventuraCompletada, &menu, [&]() {
+                    if (!juego.isNull())
+                    {
+                        juego->hide();
+                        juego->deleteLater();
+                    }
+                    menu.mostrarPantalla(InterfazMenu::Pantalla::Creditos);
+                });
+                juego->resize(introduccion.size());
+                juego->show();
+                juego->activateWindow();
+                juego->setFocus();
+            }
+            catch (const std::exception &error)
+            {
+                QMessageBox::critical(nullptr, "Error al iniciar Teyuna", error.what());
+                menu.mostrarPantalla(InterfazMenu::Pantalla::Principal);
+            }
+        });
+
+        menu.mostrarPantalla(InterfazMenu::Pantalla::Principal);
+        return aplicacion.exec();
     }
     catch (const std::exception &error)
     {

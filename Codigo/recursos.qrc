@@ -10,6 +10,42 @@
     <file>recursos/interfaz/cinematicas/final/escena_03.png</file>
     <file>recursos/interfaz/cinematicas/final/escena_04.png</file>
     <file>recursos/interfaz/cinematicas/final/escena_05.png</file>
+    <file>recursos/interfaz/cinematica_intro/botones/continuar_normal.png</file>
+    <file>recursos/interfaz/cinematica_intro/botones/continuar_seleccionado.png</file>
+    <file>recursos/interfaz/cinematica_intro/botones/omitir_normal.png</file>
+    <file>recursos/interfaz/cinematica_intro/botones/omitir_seleccionado.png</file>
+    <file>recursos/interfaz/cinematica_intro/dialogos/cuadro_narrador.png</file>
+    <file>recursos/interfaz/cinematica_intro/dialogos/cuadro_robin.png</file>
+    <file>recursos/interfaz/cinematica_intro/escenas/escena_01_manuscrito.png</file>
+    <file>recursos/interfaz/cinematica_intro/escenas/escena_02_teyuna.png</file>
+    <file>recursos/interfaz/cinematica_intro/escenas/escena_03_expedicion.png</file>
+    <file>recursos/interfaz/cinematica_intro/escenas/escena_04_entrada.png</file>
+    <file>recursos/interfaz/cinematica_intro/indicadores/flecha_contorno.png</file>
+    <file>recursos/interfaz/cinematica_intro/indicadores/flecha_destello.png</file>
+    <file>recursos/interfaz/cinematica_intro/indicadores/flecha_dorada.png</file>
+    <file>recursos/interfaz/cinematica_intro/indicadores/flecha_resplandor.png</file>
+    <file>recursos/interfaz/comunes/decoraciones/ornamento_piedra.png</file>
+    <file>recursos/interfaz/comunes/decoraciones/separador_dorado.png</file>
+    <file>recursos/interfaz/comunes/decoraciones/simbolo_espiral_morado.png</file>
+    <file>recursos/interfaz/comunes/regresar_normal.png</file>
+    <file>recursos/interfaz/comunes/regresar_seleccionado.png</file>
+    <file>recursos/interfaz/controles/fondo_controles.png</file>
+    <file>recursos/interfaz/dificultad/dificil_normal.png</file>
+    <file>recursos/interfaz/dificultad/dificil_seleccionado.png</file>
+    <file>recursos/interfaz/dificultad/facil_normal.png</file>
+    <file>recursos/interfaz/dificultad/facil_seleccionado.png</file>
+    <file>recursos/interfaz/dificultad/fondo_dificultad.png</file>
+    <file>recursos/interfaz/dificultad/normal_normal.png</file>
+    <file>recursos/interfaz/dificultad/normal_seleccionado.png</file>
+    <file>recursos/interfaz/menu/controles_normal.png</file>
+    <file>recursos/interfaz/menu/controles_seleccionado.png</file>
+    <file>recursos/interfaz/menu/creditos_normal.png</file>
+    <file>recursos/interfaz/menu/creditos_seleccionado.png</file>
+    <file>recursos/interfaz/menu/fondo_menu.png</file>
+    <file>recursos/interfaz/menu/jugar_normal.png</file>
+    <file>recursos/interfaz/menu/jugar_seleccionado.png</file>
+    <file>recursos/interfaz/menu/salir_normal.png</file>
+    <file>recursos/interfaz/menu/salir_seleccionado.png</file>
     <file>recursos/audio/efectos/ataque_especial.wav</file>
     <file>recursos/audio/efectos/error_acertijo.wav</file>
     <file>recursos/audio/efectos/hana_hana.wav</file>
